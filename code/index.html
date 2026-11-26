@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#79C1E8" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>车梦工坊 · CarDream</title>
+<link rel="stylesheet" href="./styles/main.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./lib/three.module.js",
+    "three/addons/": "./lib/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene"></canvas>
+
+  <div id="ui">
+    <div id="hud" class="hidden">
+      <div class="hud-top" data-ui>
+        <button id="btn-pause" class="icon-btn" aria-label="暂停">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="hud-level">
+          <span id="hud-level-no">第 1 关</span>
+          <strong id="hud-level-name">车库初见</strong>
+        </div>
+        <div class="hud-coins"><i class="coin-dot"></i><span id="hud-coins">0</span></div>
+      </div>
+
+      <div class="target-card" data-ui>
+        <div class="target-tier" id="target-tier">T6</div>
+        <div class="target-main">
+          <div class="target-line">
+            <span id="target-name">车壳</span>
+            <em id="target-value">64</em>
+          </div>
+          <div class="bar"><i id="target-bar"></i></div>
+        </div>
+      </div>
+
+      <div class="hud-stats" data-ui>
+        <div class="stat"><span id="moves-left">45</span><small id="moves-label">步数</small></div>
+        <div class="combo" id="combo-pill">连击 ×1</div>
+        <div class="stat"><span id="score-value">0</span><small>分</small></div>
+      </div>
+
+      <div class="booster-bar" id="booster-bar" data-ui>
+        <button class="booster" data-booster="undo" aria-label="撤销">
+          <span class="booster-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7H3v-4"/><path d="M3.5 7.5A8 8 0 1 1 4 17"/></svg></span>
+          <span class="booster-name">撤销</span><span class="count">3</span>
+        </button>
+        <button class="booster" data-booster="hammer" aria-label="铁锤">
+          <span class="booster-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-3 3-6-6z"/><path d="M11 7L4 14l3 3 7-7"/><path d="M3 21l3-3"/></svg></span>
+          <span class="booster-name">铁锤</span><span class="count">1</span>
+        </button>
+        <button class="booster" data-booster="shuffle" aria-label="洗牌">
+          <span class="booster-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h4l8 10h4"/><path d="M17 14l3 3-3 3"/><path d="M4 17h4l2-2.5"/><path d="M14 8h2l3 3"/></svg></span>
+          <span class="booster-name">洗牌</span><span class="count">1</span>
+        </button>
+        <button class="booster" data-booster="hourglass" aria-label="沙漏">
+          <span class="booster-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10"/><path d="M8 3c0 5 4 5 4 9s-4 4-4 9"/><path d="M16 3c0 5-4 5-4 9s4 4 4 9"/></svg></span>
+          <span class="booster-name">沙漏</span><span class="count">1</span>
+        </button>
+      </div>
+
+      <div class="tutorial hidden" id="tutorial">
+        <div class="hand">☝</div>
+        <span>向上滑动，让相同的小车合体</span>
+      </div>
+
+      <div class="win-banner hidden" id="win-banner">
+        <strong>目标达成</strong>
+        <div class="win-actions">
+          <button class="mini-btn" id="btn-win-continue">继续合成</button>
+          <button class="mini-btn primary" id="btn-win-finish">完成关卡</button>
+        </div>
+      </div>
+    </div>
+
+    <section id="screen-title" class="screen screen-title">
+      <div class="title-top">
+        <span class="title-tag">风见町 · 旧车库</span>
+      </div>
+      <div class="title-body">
+        <div class="logo-wrap">
+          <div class="logo-sub">CAR DREAM WORKSHOP</div>
+          <h1 class="logo">车梦工坊</h1>
+          <div class="logo-line"></div>
+        </div>
+        <p class="best-car" id="title-best">最高车阶 · 废铁片 T1</p>
+        <button id="btn-continue" class="btn btn-primary btn-xl">开始修车</button>
+        <div class="menu-grid">
+          <button id="btn-levels" class="btn">关卡地图</button>
+          <button id="btn-collection" class="btn">车辆图鉴</button>
+          <button id="btn-leaderboard" class="btn">排行榜</button>
+          <button id="btn-settings" class="btn">设置</button>
+        </div>
+      </div>
+      <div class="title-foot">竖屏 3D 合成 · TapTap 小游戏</div>
+    </section>
+
+    <section id="screen-levels" class="screen screen-levels hidden">
+      <header class="page-head">
+        <button id="btn-levels-back" class="icon-btn" aria-label="返回">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="page-title">
+          <h2>风见町地图</h2>
+          <p id="levels-progress">已通关 0 / 24 关</p>
+        </div>
+        <div class="coin-pill"><i class="coin-dot"></i><span id="levels-coins">0</span></div>
+      </header>
+      <div class="level-scroll">
+        <div id="level-list" class="level-list"></div>
+      </div>
+    </section>
+
+    <div id="modal-root"></div>
+    <div id="toast"></div>
+    <div id="flash"></div>
+    <div id="debug-panel" class="hidden"></div>
+  </div>
+
+  <div id="fatal" class="hidden">
+    <div class="fatal-card">
+      <h2>车库的门卡住了</h2>
+      <p id="fatal-msg"></p>
+      <button onclick="location.reload()" class="btn btn-primary">重新加载</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
