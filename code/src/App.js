@@ -8,6 +8,8 @@ import { getLevel, LEVELS } from './data/levels.js';
 import { getTier } from './data/tiers.js';
 import { BOOSTER_META } from './data/balance.js';
 import { vibrate } from './platform/TapAdapter.js';
+import { showRewardedAd } from './platform/AdsService.js';
+import { CONFIG } from './config.js';
 
 export class App {
   constructor(canvas) {
@@ -257,6 +259,15 @@ export class App {
       this.save.progress.maxTier = Math.max(this.save.progress.maxTier || 1, result.maxTier);
       this.save.progress.maxTierValue = Math.max(this.save.progress.maxTierValue || 2, getTier(result.maxTier).value);
       this.save.wallet.coins += result.coins;
+      if (!previous.stars) {
+        const bonus = Number(CONFIG.firstClearCoins) || 0;
+        if (bonus > 0) {
+          result.coins += bonus;
+          result.firstClearBonus = bonus;
+          this.save.wallet.coins += bonus;
+          this.ui.toast(`首次通关奖励 +${bonus} 金币`);
+        }
+      }
       this.save.run = null;
       this.persist();
       this.leaderboard.submitIfBetter();
@@ -325,7 +336,7 @@ export class App {
     const count = this.save.boosters[type] || 0;
     if (count <= 0) {
       this.session.setPaused(true);
-      this.ui.openShop(type, () => this.session?.setPaused(false));
+      this.ui.openShop(type, () => this.session?.setPaused(false), () => this.watchRewardAd());
       return;
     }
     const result = this.session.useBooster(type);
@@ -357,6 +368,40 @@ export class App {
     }
   }
 
+  claimDaily() {
+    const d = new Date();
+    const today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    if (this.save.wallet.lastDailyClaim === today) {
+      this.ui.toast('今天的金币已经领过了');
+      return;
+    }
+    const coins = Number(CONFIG.dailyCoins) || 200;
+    this.save.wallet.coins += coins;
+    this.save.wallet.lastDailyClaim = today;
+    this.persist();
+    this.ui.updateHudCoins(this.save.wallet.coins);
+    this.ui.updateDailyButton();
+    this.ui.toast(`每日金币 +${coins}`);
+    this.audio.play('coin');
+  }
+
+  async watchRewardAd() {
+    const coins = Number(CONFIG.rewardAdCoins) || 500;
+    const result = await showRewardedAd();
+    if (!result.ok) {
+      if (result.reason === 'unavailable') this.ui.toast('广告未开通，需在 TapTap 小游戏内运行');
+      else if (result.reason === 'canceled') this.ui.toast('完整观看广告才能领取金币');
+      else this.ui.toast('广告加载失败，请稍后再试');
+      return false;
+    }
+    this.save.wallet.coins += coins;
+    this.persist();
+    this.ui.updateHudCoins(this.save.wallet.coins);
+    this.ui.toast(`看广告获得 ${coins} 金币`);
+    this.audio.play('coin');
+    return true;
+  }
+
   reviveWithHourglass() {
     if (!this.session) return;
     const ok = this.session.reviveWithHourglass();
@@ -383,6 +428,11 @@ export class App {
   openSettings(fromPause = false) {
     this.audio.play('tap');
     this.ui.openSettings(fromPause);
+  }
+
+  openFeedback() {
+    this.audio.play('tap');
+    this.ui.openFeedback();
   }
 
   applySettings() {

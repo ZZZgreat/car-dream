@@ -3,6 +3,51 @@ import { TIERS, getTier } from '../data/tiers.js';
 import { BOOSTER_META, BOOSTER_ORDER } from '../data/balance.js';
 import { formatNumber, formatTime } from '../utils/tween.js';
 import { getThumbnail } from '../render/thumbnails.js';
+import { CONFIG } from '../config.js';
+
+const FEEDBACK_TYPES = [
+  ['bug', '遇到问题'],
+  ['idea', '玩法建议'],
+  ['level', '关卡太难'],
+  ['other', '其他']
+];
+
+function deviceSummary() {
+  const ua = navigator.userAgent || '';
+  const os = /Windows/.test(ua) ? 'Windows'
+    : /Android/.test(ua) ? 'Android'
+      : /iPhone|iPad|iPod/.test(ua) ? 'iOS'
+        : /Mac OS X/.test(ua) ? 'macOS'
+          : /Linux/.test(ua) ? 'Linux' : '未知系统';
+  const browser = /Edg\//.test(ua) ? 'Edge'
+    : /Chrome\//.test(ua) ? 'Chrome'
+      : /Firefox\//.test(ua) ? 'Firefox'
+        : /Safari\//.test(ua) ? 'Safari' : '未知浏览器';
+  return `${os} · ${browser} · ${window.innerWidth}×${window.innerHeight}`;
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (error) {
+    // 部分环境禁用剪贴板 API，降级处理
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.cssText = 'position:fixed;left:-9999px;top:0;';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch (error) {
+    return false;
+  }
+}
 
 const ICONS = {
   undo: '<path d="M7 7H3v-4"/><path d="M3.5 7.5A8 8 0 1 1 4 17"/>',
@@ -61,6 +106,8 @@ export class UIRoot {
     on('btn-collection', () => this.app.openCollection());
     on('btn-leaderboard', () => this.app.openLeaderboard());
     on('btn-settings', () => this.app.openSettings());
+    on('btn-feedback', () => this.app.openFeedback());
+    on('btn-daily', () => this.app.claimDaily());
     on('btn-levels-back', () => this.app.showTitle());
     on('btn-pause', () => this.app.pauseGame());
     on('btn-win-continue', () => this.app.session?.continueAfterWin());
@@ -109,6 +156,7 @@ export class UIRoot {
       }
     }
     this.closeModal();
+    this.updateDailyButton();
   }
 
   showLevels() {
@@ -164,6 +212,16 @@ export class UIRoot {
   updateHudCoins(coins) {
     if (this.el.coins) this.el.coins.textContent = formatNumber(coins);
     if (this.el.levelsCoins) this.el.levelsCoins.textContent = formatNumber(coins);
+  }
+
+  updateDailyButton() {
+    const btn = document.getElementById('btn-daily');
+    if (!btn) return;
+    const d = new Date();
+    const today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    const claimed = this.save.wallet.lastDailyClaim === today;
+    btn.disabled = claimed;
+    btn.textContent = claimed ? '今日已领' : `每日金币 +${CONFIG.dailyCoins}`;
   }
 
   updateHUD(state) {
@@ -350,6 +408,7 @@ export class UIRoot {
         <div><span>最高车阶</span><strong>${max.name} T${max.tier}</strong></div>
         <div><span>${result.level.timeLimit ? '用时' : '步数'}</span><strong>${result.level.timeLimit ? formatTime(result.used) : `${result.used} 步`}</strong></div>
         <div><span>金币</span><strong class="gold">+${result.coins}</strong></div>
+        ${result.firstClearBonus ? `<div><span>含首通奖励</span><strong class="gold">+${result.firstClearBonus}</strong></div>` : ''}
       </div>
       <div class="modal-actions">
         ${result.win && next ? '<button class="btn btn-primary" data-action="next">下一关</button>' : ''}
@@ -481,7 +540,74 @@ export class UIRoot {
     });
   }
 
-  openShop(type, onCancel) {
+  openFeedback() {
+    const cleared = Object.keys(this.save.progress.clearedLevels || {}).length;
+    const unlocked = this.save.progress.unlockedLevel || 1;
+    const tier = getTier(this.save.progress.maxTier || 1);
+    const running = this.save.run ? ` · 进行中第 ${this.save.run.levelId} 关` : '';
+    const info = `已通关 ${cleared}/${LEVELS.length} 关 · 解锁至第 ${unlocked} 关 · 最高 ${tier.name} T${tier.tier}${running} · ${deviceSummary()}`;
+
+    this.openModal(`
+      <h2 class="modal-title">意见反馈</h2>
+      <p class="modal-sub">把遇到的问题或想法写下来，帮助车库变得更好</p>
+      <div class="fb-types">
+        ${FEEDBACK_TYPES.map(([key, label], index) => `<button class="fb-chip${index === 1 ? ' active' : ''}" data-fb-type="${key}">${label}</button>`).join('')}
+      </div>
+      <textarea class="fb-text" maxlength="400" placeholder="例如：第 3 关步数太紧；希望增加雨天专属车辆…"></textarea>
+      <div class="fb-info">
+        <span class="fb-info-title">自动附带游戏信息</span>
+        <p>${info}</p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" data-action="send">${CONFIG.feedbackUrl ? '复制并打开问卷' : '复制反馈内容'}</button>
+        <button class="btn ghost" data-action="cancel">取消</button>
+      </div>
+      <p class="modal-note">${CONFIG.feedbackUrl ? '会打开在线问卷，粘贴内容即可提交' : '复制后发送给开发者即可；填写问卷链接后可直接跳转提交'}</p>
+    `);
+
+    let type = 'idea';
+    const root = this.el.modalRoot;
+    root.querySelectorAll('[data-fb-type]').forEach((button) => {
+      button.addEventListener('click', () => {
+        type = button.dataset.fbType;
+        root.querySelectorAll('[data-fb-type]').forEach((item) => item.classList.toggle('active', item === button));
+        this.app.audio.play('tap');
+      });
+    });
+
+    root.querySelector('[data-action="cancel"]').addEventListener('click', () => this.closeModal());
+    root.querySelector('[data-action="send"]').addEventListener('click', async () => {
+      const text = (root.querySelector('.fb-text')?.value || '').trim();
+      if (!text) {
+        this.toast('先写几句反馈内容吧');
+        return;
+      }
+      const label = FEEDBACK_TYPES.find(([key]) => key === type)?.[1] || '其他';
+      const content = [
+        '【车梦工坊 · 玩家反馈】',
+        `类型：${label}`,
+        `内容：${text}`,
+        '',
+        `进度：已通关 ${cleared}/${LEVELS.length} 关 · 解锁至第 ${unlocked} 关`,
+        `最高车阶：${tier.name} T${tier.tier}`,
+        running ? `进行中：第 ${this.save.run.levelId} 关` : '',
+        `版本：${CONFIG.feedbackVersion}`,
+        `设备：${deviceSummary()}`,
+        `时间：${new Date().toLocaleString('zh-CN')}`
+      ].filter(Boolean).join('\n');
+
+      const copied = await copyText(content);
+      this.toast(copied ? '反馈内容已复制' : '复制失败，请手动选择文本');
+      if (!CONFIG.feedbackUrl) return;
+      this.closeModal();
+      setTimeout(() => {
+        const win = window.open(CONFIG.feedbackUrl, '_blank', 'noopener');
+        if (!win) this.toast('弹窗被拦截，请手动打开问卷');
+      }, 160);
+    });
+  }
+
+  openShop(type, onCancel, onRewardAd) {
     const meta = BOOSTER_META[type];
     if (!meta) return;
     this.openModal(`
@@ -491,12 +617,24 @@ export class UIRoot {
       <p class="modal-note">当前金币：${formatNumber(this.save.wallet.coins)}</p>
       <div class="modal-actions">
         <button class="btn btn-primary" data-action="buy">购买一个</button>
+        <button class="btn ghost ad-btn" data-action="ad">看广告 +${CONFIG.rewardAdCoins} 金币</button>
         <button class="btn ghost" data-action="cancel">再想想</button>
       </div>
     `, { dismissible: false });
     this.el.modalRoot.querySelector('[data-action="buy"]').addEventListener('click', () => {
       this.app.buyBooster(type);
     });
+    const adBtn = this.el.modalRoot.querySelector('[data-action="ad"]');
+    if (adBtn && onRewardAd) {
+      adBtn.addEventListener('click', async () => {
+        adBtn.disabled = true;
+        await onRewardAd();
+        const btn = this.el.modalRoot.querySelector('[data-action="ad"]');
+        if (btn) btn.disabled = false;
+        const note = this.el.modalRoot.querySelector('.modal-note');
+        if (note) note.textContent = `当前金币：${formatNumber(this.save.wallet.coins)}`;
+      });
+    }
     this.el.modalRoot.querySelector('[data-action="cancel"]').addEventListener('click', () => {
       this.closeModal();
       if (onCancel) onCancel();

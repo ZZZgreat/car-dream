@@ -16,7 +16,7 @@ function defaultSave() {
       maxTier: 1,
       maxTierValue: 2
     },
-    wallet: { coins: 0 },
+    wallet: { coins: 0, lastDailyClaim: '' },
     boosters: { undo: 3, hammer: 1, shuffle: 1, hourglass: 1 },
     collection: {
       unlockedTiers: [1],

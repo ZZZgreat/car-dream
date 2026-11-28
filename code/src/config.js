@@ -3,5 +3,10 @@ export const CONFIG = {
   cloudArchiveName: 'cardream_slot_1',
   cloudFileName: 'cardream_save.json',
   leaderboardId: '',
+  feedbackUrl: 'https://wj.qq.com/s2/28858633/1q43/',
+  feedbackVersion: 'v1.0',
+  rewardAdCoins: 500,
+  dailyCoins: 200,
+  firstClearCoins: 100,
   version: 1
 };

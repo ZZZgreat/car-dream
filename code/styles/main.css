@@ -149,7 +149,25 @@ body { overflow: hidden; }
     linear-gradient(180deg, rgba(20, 30, 40, 0.02) 0%, rgba(20, 30, 40, 0.02) 34%, rgba(43, 35, 30, 0.26) 66%, rgba(43, 35, 30, 0.62) 100%);
   justify-content: space-between;
 }
-.title-top { padding: calc(var(--safe-top) + 18px) 24px 0; }
+.title-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--safe-top) + 18px) 24px 0;
+}
+.daily-btn {
+  font-family: var(--font-title);
+  color: #fff3d6;
+  font-size: 13px;
+  letter-spacing: 1px;
+  padding: 7px 13px;
+  border: 1px solid rgba(214, 168, 87, 0.7);
+  border-radius: 20px;
+  background: rgba(59, 48, 42, 0.28);
+  backdrop-filter: blur(2px);
+  cursor: pointer;
+}
+.daily-btn:disabled { opacity: 0.5; cursor: default; }
 .title-tag {
   font-family: var(--font-title);
   color: #fffdf4;
@@ -215,6 +233,72 @@ body { overflow: hidden; }
   padding: 0 0 calc(var(--safe-bottom) + 14px);
   letter-spacing: 1px;
 }
+.feedback-entry {
+  margin-top: 2px;
+  padding: 6px;
+  border: none;
+  background: none;
+  color: rgba(255, 253, 244, 0.78);
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-decoration: underline dashed rgba(255, 253, 244, 0.5);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.feedback-entry:hover { color: #fff8e8; }
+
+/* ---------------- 意见反馈 ---------------- */
+.fb-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.fb-chip {
+  padding: 9px 4px;
+  border-radius: 12px;
+  border: 2px solid rgba(59, 48, 42, 0.4);
+  background: rgba(255, 253, 244, 0.65);
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+.fb-chip.active {
+  border-color: var(--green-deep);
+  background: var(--green);
+  color: #fff;
+  box-shadow: 0 2px 0 rgba(59, 48, 42, 0.25);
+}
+.fb-text {
+  width: 100%;
+  min-height: 112px;
+  resize: vertical;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid rgba(59, 48, 42, 0.35);
+  background: rgba(255, 253, 244, 0.9);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.fb-text:focus { outline: 2px solid var(--green-deep); outline-offset: 1px; }
+.fb-info {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed rgba(59, 48, 42, 0.35);
+  background: rgba(239, 228, 206, 0.55);
+}
+.fb-info-title {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--green-deep);
+}
+.fb-info p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--ink-soft); word-break: break-all; }
 
 /* ---------------- 关卡地图 ---------------- */
 .screen-levels {
@@ -606,6 +690,8 @@ body { overflow: hidden; }
 }
 .modal-actions { display: flex; flex-direction: column; gap: 9px; margin-top: 16px; }
 .modal-actions .btn { width: 100%; }
+.modal-actions .ad-btn { border-color: rgba(214, 168, 87, 0.55); color: #c08a3e; }
+.modal-actions .ad-btn:disabled { opacity: 0.55; }
 
 .result-head { text-align: center; }
 .result-kicker {
