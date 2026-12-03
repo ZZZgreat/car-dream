@@ -41,7 +41,15 @@ export class GameSession {
     this.blockerViews = new Map();
     this.uiTimer = 0;
 
-    this.stage = sceneManager.createBoardStage(level.cols, level.rows);
+    const scene = level.scene || (
+      level.id <= 4 ? 'grass'
+        : level.id <= 8 ? 'city'
+          : level.id <= 12 ? 'lake'
+            : level.id <= 16 ? 'mountain'
+              : level.id <= 20 ? 'snow'
+                : 'desert'
+    );
+    this.stage = sceneManager.createBoardStage(level.cols, level.rows, scene);
     sceneManager.setBoardStage(this.stage);
     this.tilesGroup = this.stage.userData.tiles;
     this.blockersGroup = this.stage.userData.blockers;
@@ -108,7 +116,7 @@ export class GameSession {
   cellWorld(col, row) {
     const x = (col - (this.level.cols - 1) / 2) * PITCH;
     const z = (row - (this.level.rows - 1) / 2) * PITCH;
-    return new THREE.Vector3(x, 0.38, z);
+    return new THREE.Vector3(x, 0.25, z);
   }
 
   getHudState() {

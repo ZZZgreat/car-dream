@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>车梦工坊 2.0 · 旅行棋盘方案</title>
+<style>
+  :root{
+    --paper:#FBF5E4;
+    --paper2:#F3E9D0;
+    --ink:#3B302A;
+    --soft:#6B5B4E;
+    --green:#6FA88A;
+    --green-d:#4F7D63;
+    --orange:#E8874A;
+    --gold:#E8B44A;
+    --line:rgba(59,48,42,.16);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;
+    background:#EDE3CB;
+    color:var(--ink);
+    line-height:1.65;
+  }
+  .paper-texture{
+    position:fixed;inset:0;pointer-events:none;z-index:99;opacity:.06;
+    background-image:radial-gradient(rgba(0,0,0,.55) .7px,transparent .7px);
+    background-size:5px 5px;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:36px 20px 80px}
+  header.hero{
+    background:var(--paper);
+    border:2px solid var(--ink);
+    border-radius:26px;
+    box-shadow:0 7px 0 rgba(59,48,42,.22);
+    padding:28px 28px 24px;
+    position:relative;overflow:hidden;
+  }
+  header.hero::after{
+    content:"";position:absolute;right:-40px;top:-60px;width:220px;height:220px;
+    border-radius:50%;background:rgba(111,168,138,.18);
+  }
+  .kicker{font-size:12px;letter-spacing:4px;font-weight:800;color:var(--green-d)}
+  h1{font-size:40px;line-height:1.2;letter-spacing:2px;margin:8px 0 6px}
+  h1 em{font-style:normal;color:var(--orange)}
+  .sub{font-size:14px;color:var(--soft);max-width:720px}
+  .badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .badge{
+    padding:6px 12px;border-radius:999px;border:1.5px solid var(--ink);
+    background:var(--paper2);font-size:11px;font-weight:800;letter-spacing:.5px;
+  }
+  section{margin-top:34px}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+  .sec-head .num{
+    font-size:12px;font-weight:900;letter-spacing:2px;color:#fff;
+    background:var(--ink);border-radius:999px;padding:3px 10px;
+  }
+  .sec-head h2{font-size:23px;letter-spacing:1px}
+  .sec-head p{font-size:12px;color:var(--soft);margin-left:auto}
+  .card{
+    background:var(--paper);border:2px solid var(--ink);border-radius:22px;
+    box-shadow:0 5px 0 rgba(59,48,42,.18);padding:18px;
+  }
+  .grid-2{display:grid;grid-template-columns:1.25fr .75fr;gap:16px}
+  @media(max-width:820px){.grid-2{grid-template-columns:1fr}}
+  .shot{width:100%;border-radius:14px;display:block;border:1.5px solid var(--line)}
+  .caption{font-size:11px;color:var(--soft);margin-top:8px;display:flex;justify-content:space-between;gap:10px}
+  .caption b{color:var(--ink)}
+
+  .pill-list{display:flex;flex-direction:column;gap:10px}
+  .pill{
+    display:flex;gap:12px;align-items:flex-start;
+    padding:12px 14px;border-radius:16px;background:var(--paper2);
+    border:1.5px solid var(--line);
+  }
+  .pill .dot{
+    width:10px;height:10px;border-radius:50%;background:var(--green-d);
+    margin-top:7px;flex:0 0 10px;
+  }
+  .pill b{display:block;font-size:13px}
+  .pill span{font-size:12px;color:var(--soft)}
+
+  .stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media(max-width:600px){.stat-row{grid-template-columns:1fr}}
+  .stat-box{
+    background:var(--paper2);border:1.5px solid var(--line);border-radius:16px;
+    padding:14px 16px;
+  }
+  .stat-box b{font-size:26px;letter-spacing:1px;display:block;line-height:1.2}
+  .stat-box span{font-size:11px;color:var(--soft);font-weight:700}
+
+  .scene-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  @media(max-width:760px){.scene-grid{grid-template-columns:1fr}}
+  .scene{
+    background:var(--paper);border:2px solid var(--ink);border-radius:20px;
+    box-shadow:0 4px 0 rgba(59,48,42,.16);overflow:hidden;
+  }
+  .scene img{width:100%;display:block;border-bottom:1.5px solid var(--line)}
+  .scene .meta{padding:12px 14px 14px}
+  .scene h3{font-size:16px;letter-spacing:.5px}
+  .scene p{font-size:12px;color:var(--soft);margin-top:4px}
+  .tag{
+    display:inline-block;margin-top:8px;padding:3px 9px;border-radius:999px;
+    background:rgba(111,168,138,.18);color:var(--green-d);
+    font-size:10px;font-weight:900;letter-spacing:1px;
+  }
+
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{font-size:10px;letter-spacing:1.5px;color:var(--soft);font-weight:900}
+  td b{display:block;font-size:12px}
+  td span{color:var(--soft);font-size:11px}
+  tr:last-child td{border-bottom:none}
+
+  .callout{
+    display:flex;gap:12px;padding:14px 16px;border-radius:16px;
+    background:rgba(232,135,74,.10);border:1.5px dashed rgba(232,135,74,.55);
+    font-size:12px;color:#7A4A2A;
+  }
+  .callout b{color:#5A331C}
+
+  .confirm{
+    background:var(--paper);border:2px solid var(--ink);border-radius:22px;
+    padding:20px 22px;box-shadow:0 5px 0 rgba(59,48,42,.18)
+  }
+  .confirm h3{font-size:18px;margin-bottom:10px}
+  .check{display:flex;gap:10px;align-items:flex-start;font-size:13px;margin-top:9px}
+  .check i{
+    width:18px;height:18px;border-radius:6px;border:1.5px solid var(--ink);
+    display:inline-block;flex:0 0 18px;background:#fff;margin-top:2px;
+    position:relative;
+  }
+  .check i::after{
+    content:"✓";position:absolute;inset:-7px 0 0 2px;font-style:normal;
+    font-size:15px;color:var(--green-d);font-weight:900;
+  }
+  footer{margin-top:34px;font-size:11px;color:var(--soft);text-align:center}
+  @media(max-width:600px){
+    .wrap{padding:20px 12px 60px}
+    h1{font-size:29px;letter-spacing:1px}
+    header.hero{padding:20px 18px 18px;border-radius:20px}
+    .card{padding:12px;border-radius:18px}
+    .sec-head h2{font-size:19px}
+    .sec-head p{display:none}
+    table{font-size:10px}
+    th,td{padding:6px 4px}
+  }
+</style>
+</head>
+<body>
+<div class="paper-texture"></div>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="kicker">CAR DREAM · TRAVEL BOARD 2.0</div>
+    <h1>车梦工坊 <em>旅行棋盘</em><br>新方案</h1>
+    <p class="sub">
+      保留老版本的合成玩法、纸感 UI 与 24 关节奏；重做车辆、场景与棋盘。
+      车从“小豆丁”长到“天空之城号”，一路从城市开进草原、山脉、湖泊、雪山与大漠。
+      三渲二日漫质感，去掉浓重描边，让车看起来自然、松弛、有生活气。
+    </p>
+    <div class="badges">
+      <span class="badge">三渲二 · 无描边</span>
+      <span class="badge">20 阶独立造型</span>
+      <span class="badge">车长 0.42 → 1.00</span>
+      <span class="badge">6 大旅行场景</span>
+      <span class="badge">棋盘随场景改变</span>
+      <span class="badge">24 关 / 6 章</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="sec-head">
+      <span class="num">01</span><h2>车辆：从豆丁到天空之城</h2>
+      <p>尺寸差 2.4 倍 · 造型全独立</p>
+    </div>
+    <div class="card">
+      <img class="shot" src="scheme-v2-cars.png" alt="车阶阵容">
+      <div class="caption">
+        <span><b>阵容示意（概念图为看清差异按比例放大）：</b>T1 豆丁 / T2 面包 / T4 蓝皮 / T5 跳跳 / T9 瓢虫 / T11 山猫 / T13 月影 / T15 赤焰 / T17 流星 / T20 天空之城号</span>
+        <span>Blender · EEVEE 三渲二</span>
+      </div>
+      <div class="grid-2" style="margin-top:16px">
+        <div class="pill-list">
+          <div class="pill"><span class="dot"></span><div><b>尺寸：从“一格的三分之一”长到“占满一格”</b><span>旧版 T1→T20 只放大 9.5%，几乎一样大。新方案把车长从 0.42 格拉到 1.00 格，轮径、车高、地台同步成长，滑动合成时能明显感到“车长大了”。</span></div></div>
+          <div class="pill"><span class="dot"></span><div><b>三渲二，但不要黑边</b><span>四段色阶（暗部 / 固有色 / 亮部 / 高光）+ 天光边缘光 + 柔和接触阴影；移除反向外扩描边。车窗只留一块硬边高光，轮胎用暖炭灰，整体像日漫背景里的车，而不是手办。</span></div></div>
+          <div class="pill"><span class="dot"></span><div><b>每辆车一个“记忆点”</b><span>三轮小货、圆头面包、沙滩越野、泡泡车、甲壳虫、旅行车顶箱、吉普备胎、敞篷座椅、老爷车旗杆、飞行车小翅膀……不看颜色也能认出是谁。</span></div></div>
+        </div>
+        <div class="stat-row" style="grid-template-columns:1fr;gap:10px">
+          <div class="stat-box"><b>0.42 → 1.00</b><span>车长占棋盘单格比例（T1 → T20）</span></div>
+          <div class="stat-box"><b>≈ 2.4×</b><span>线性尺寸增长，体积约 14×</span></div>
+          <div class="stat-box"><b>20 / 20</b><span>独立轮廓 + 独立配色 + 专属配件</span></div>
+        </div>
+      </div>
+      <table style="margin-top:18px">
+        <thead><tr><th>阶</th><th>名字 / 类型</th><th>一眼记住的特征</th><th>阶</th><th>名字 / 类型</th><th>一眼记住的特征</th></tr></thead>
+        <tbody>
+          <tr><td>T1</td><td><b>豆丁</b><span>三轮小货车</span></td><td>三个轮子 + 后斗木箱</td><td>T11</td><td><b>山猫</b><span>吉普</span></td><td>车顶行李架 + 备胎</td></tr>
+          <tr><td>T2</td><td><b>面包</b><span>圆头面包车</span></td><td>高车顶 + 侧条纹</td><td>T12</td><td><b>疾风</b><span>双门跑车</span></td><td>长车头 + 鸭尾</td></tr>
+          <tr><td>T3</td><td><b>小橘</b><span>圆灯掀背</span></td><td>两只圆眼大灯</td><td>T13</td><td><b>月影</b><span>GT</span></td><td>低趴 + 长尾</td></tr>
+          <tr><td>T4</td><td><b>蓝皮</b><span>皮卡</span></td><td>后斗木箱 + 护栏</td><td>T14</td><td><b>海风</b><span>敞篷</span></td><td>双座 + 独立挡风框</td></tr>
+          <tr><td>T5</td><td><b>跳跳</b><span>沙滩越野</span></td><td>防滚架 + 大轮</td><td>T15</td><td><b>赤焰</b><span>超跑</span></td><td>楔形车身 + 侧进气</td></tr>
+          <tr><td>T6</td><td><b>钢炮</b><span>拉力掀背</span></td><td>尾翼 + 车顶进气</td><td>T16</td><td><b>金冠</b><span>老爷车</span></td><td>长车身 + 镀铬 + 小旗</td></tr>
+          <tr><td>T7</td><td><b>豆豆号</b><span>小卡车</span></td><td>后斗苹果</td><td>T17</td><td><b>流星</b><span>限量超跑</span></td><td>低矮座舱 + 扩散器</td></tr>
+          <tr><td>T8</td><td><b>团子</b><span>泡泡车</span></td><td>半球车顶 + 圆眼</td><td>T18</td><td><b>云雀</b><span>长尾 GT</span></td><td>长尾 + 镀铬腰线</td></tr>
+          <tr><td>T9</td><td><b>瓢虫</b><span>甲壳虫</span></td><td>圆形轮眉</td><td>T19</td><td><b>极光</b><span>概念车</span></td><td>玻璃座舱 + 发光轮</td></tr>
+          <tr><td>T10</td><td><b>风之旅</b><span>旅行车</span></td><td>车顶行李箱</td><td>T20</td><td><b>天空之城号</b><span>飞行车</span></td><td>侧翼 + 底光</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="num">02</span><h2>场景：开车去旅行</h2>
+      <p>6 个章节 · 每个场景一套棋盘</p>
+    </div>
+    <div class="scene-grid">
+      <div class="scene">
+        <img src="scheme-v2-scene-city.png" alt="城市场景">
+        <div class="meta"><h3>城市 · 出发</h3><p>柏油路口、斑马线、路缘石、路灯与远处楼群。棋盘是城市 itself，不再有车间。</p><span class="tag">ASPHALT / CROSSWALK</span></div>
+      </div>
+      <div class="scene">
+        <img src="scheme-v2-scene-grass.png" alt="草原场景">
+        <div class="meta"><h3>草原 · 风见野</h3><p>草甸格、土路车辙、木栅栏、风车、干草垛与羊群。风把草压出方向感。</p><span class="tag">GRASS / DIRT ROAD</span></div>
+      </div>
+      <div class="scene">
+        <img src="scheme-v2-scene-snow.png" alt="雪山场景">
+        <div class="meta"><h3>雪山 · 雪原</h3><p>雪格、木栈道、雪松、雪人与暖黄提灯。远山是层层叠叠的雪脊。</p><span class="tag">SNOW / TIMBER WALK</span></div>
+      </div>
+      <div class="scene">
+        <img src="scheme-v2-scene-desert.png" alt="大漠场景">
+        <div class="meta"><h3>大漠 · 落日公路</h3><p>沙格、贯穿棋盘的旧柏油路、仙人掌、路牌与岩石。低太阳把影子拉长。</p><span class="tag">SAND / OLD HIGHWAY</span></div>
+      </div>
+    </div>
+    <div class="callout" style="margin-top:14px">
+      <span>◇</span>
+      <div><b>另外两章已在方案内，按同样规格制作：</b>山脉（盘山石路 + 护栏 + 松林 + 晨雾）与湖泊（木栈道 + 水面 + 芦苇 + 小船）。
+      24 关 = 6 章 × 4 关，每章最后一关是“观景台”里程碑，给金币与章节明信片。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="num">03</span><h2>棋盘：从生产车间到路上风景</h2>
+      <p>棋盘还是棋盘，但材质和道具跟着场景走</p>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>场景</th><th>棋盘材质</th><th>格内细节</th><th>棋盘外道具</th><th>光线 / 时间</th></tr></thead>
+        <tbody>
+          <tr><td><b>城市</b><span>Ch.1</span></td><td>深灰柏油 + 浅色路缘</td><td>斑马线、车道虚线、井盖</td><td>路灯、红绿灯、行道树、楼群</td><td>上午暖白</td></tr>
+          <tr><td><b>草原</b><span>Ch.2</span></td><td>草甸 + 土路</td><td>草色微差、车辙、野花</td><td>木栅栏、风车、干草垛、羊</td><td>正午高云</td></tr>
+          <tr><td><b>山脉</b><span>Ch.3</span></td><td>石质盘山路</td><td>碎石、护栏、里程桩</td><td>松林、远山层、晨雾</td><td>清晨侧光</td></tr>
+          <tr><td><b>湖泊</b><span>Ch.4</span></td><td>湖畔木栈道</td><td>木板缝、水渍、倒影</td><td>芦苇、小船、水面、远山</td><td>黄昏金边</td></tr>
+          <tr><td><b>雪山</b><span>Ch.5</span></td><td>雪地 + 木栈道</td><td>雪堆、脚印、冰面</td><td>雪松、提灯、雪人、雪脊</td><td>晴雪冷光</td></tr>
+          <tr><td><b>大漠</b><span>Ch.6</span></td><td>沙地 + 旧公路</td><td>裂缝、沙纹、路钉</td><td>仙人掌、路牌、岩石、沙丘</td><td>落日橙光</td></tr>
+        </tbody>
+      </table>
+      <div class="caption"><span><b>规则：</b>格子始终 1.0 单位、圆角地台、清晰格缝，保证 4×4 / 4×5 / 5×5 的可读性；变化的只是材质、围边、道具与天空。</span><span>Board = Scenery</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="num">04</span><h2>对局画面：纸感 UI 不变，世界变了</h2>
+      <p>390 × 844 竖屏示意</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <img class="shot" src="scheme-v2-ingame.png" alt="对局画面">
+        <div class="caption"><span><b>顶部：</b>关卡 / 场景章节 / 金币</span><span><b>底部：</b>步数 / 连击 / 四道具</span></div>
+      </div>
+      <div class="pill-list">
+        <div class="pill"><span class="dot"></span><div><b>保留老版本的纸卡片</b><span>奶油纸底、2px 墨线、硬阴影、圆角按钮；标题仍是粗黑体。玩家不会觉得换了一个游戏。</span></div></div>
+        <div class="pill"><span class="dot"></span><div><b>只加“旅行”信息层</b><span>关卡名变成章节名（草原公路 / 雪山垭口 / 大漠落日），增加“旅途第 N 站”小标签与章节明信片。</span></div></div>
+        <div class="pill"><span class="dot"></span><div><b>棋盘就是场景中心</b><span>镜头仍为竖屏 3/4 俯视；棋盘、车辆、场景同在 3D 世界，UI 只做纸卡叠层。</span></div></div>
+        <div class="pill"><span class="dot"></span><div><b>老玩法零改动</b><span>2048 合成、20 阶、四道具、三星、连击、金币、广告 +500、TapTap 排行榜与云存档全部保留。</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="num">05</span><h2>技术落地与制作顺序</h2>
+      <p>先确认，再开工</p>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>阶段</th><th>内容</th><th>产出</th></tr></thead>
+        <tbody>
+          <tr><td><b>A · 车辆</b></td><td>Blender 建 20 辆车，统一轴向 / 轴心 / 三渲二材质，导出 GLB；Three.js 端用 toon 材质 + 无描边 + 接触阴影</td><td>20 个 GLB（≤3k tris/辆）+ 车阶配置表</td></tr>
+          <tr><td><b>B · 场景</b></td><td>棋盘 / 道具 / 地台先在 Blender 出资产定稿，再以低模 GLB 或 Three.js 程序化复刻进游戏；6 套主题共享一套棋盘规则</td><td>6 套 Scene Theme + 可切换棋盘</td></tr>
+          <tr><td><b>C · 关卡 / UI</b></td><td>24 关分成 6 章，替换关卡名 / 章节 / 明信片；保留纸感 UI 与全部交互</td><td>新关卡表 + 章节地图 + 对局 HUD</td></tr>
+          <tr><td><b>D · 性能</b></td><td>车辆与场景合批；同屏 ≤80k tris；首包 ≤8MB；60fps；低端机减少阴影 / 粒子</td><td>可上 TapTap 的 H5 包</td></tr>
+        </tbody>
+      </table>
+      <div class="callout" style="margin-top:14px">
+        <span>◇</span>
+        <div><b>建议先做“车辆阵容 + 草原一整关”样机：</b>确认车的大小差、无描边质感、场景棋盘与 UI 的整合，再批量铺 20 辆车和 6 个场景，避免返工。</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="confirm">
+      <h3>需要你确认的 4 件事</h3>
+      <div class="check"><i></i><span><b>整体方向：</b>旅行公路 + 三渲二日漫 + 纸感 UI，替换原来的“汽车生产车间 / 车库”叙事。</span></div>
+      <div class="check"><i></i><span><b>车辆尺寸：</b>T1 车长 0.42 格 → T20 1.00 格（2.4 倍），高阶段用地台 / 轮径 / 车高继续强化“变大”。</span></div>
+      <div class="check"><i></i><span><b>场景数量：</b>城市 / 草原 / 山脉 / 湖泊 / 雪山 / 大漠 6 章；是否还要加海岸或花田？</span></div>
+      <div class="check"><i></i><span><b>制作顺序：</b>先做“车辆阵容 + 草原单关”样机，确认后再全量制作 20 辆车与 6 个场景。</span></div>
+    </div>
+  </section>
+
+  <footer>车梦工坊 · 旅行棋盘方案 v2 · 概念图由 Blender EEVEE 三渲二渲染 · 确认后开始制作</footer>
+</div>
+</body>
+</html>

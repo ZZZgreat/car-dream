@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getCarMesh } from './CarFactory.js';
+import { getCarMeshFromGLB, hasCar } from './CarAssets.js';
 
 let renderer = null;
 let scene = null;
@@ -45,7 +46,7 @@ export function getThumbnail(tier) {
   return new Promise((resolve) => {
     requestAnimationFrame(() => {
       try {
-        const car = getCarMesh(tier, { outline: true });
+        const car = hasCar(tier) ? getCarMeshFromGLB(tier) : getCarMesh(tier, { outline: true });
         car.scale.setScalar(1.5);
         scene.add(car);
         renderer.clear();

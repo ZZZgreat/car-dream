@@ -1,72 +1,33 @@
 import * as THREE from 'three';
 import { getTier } from '../data/tiers.js';
-import { getCarMesh, toonMaterial } from './CarFactory.js';
+import { getCarMesh } from './CarFactory.js';
+import { getCarMeshFromGLB, hasCar } from './CarAssets.js';
 import { tween, easeOutBack, easeOutBounce, easeOutCubic, wait } from '../utils/tween.js';
 
 const PITCH = 1.12;
-const materialCache = new Map();
-const labelCache = new Map();
 
-function pedestalMaterial(color) {
-  if (!materialCache.has(color)) {
-    materialCache.set(color, new THREE.MeshToonMaterial({
-      color,
-      gradientMap: toonMaterial.gradientMap
-    }));
-  }
-  return materialCache.get(color);
-}
-
-function labelMaterial(tierDef) {
-  if (labelCache.has(tierDef.tier)) return labelCache.get(tierDef.tier);
+function makeShadowTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 160;
-  canvas.height = 80;
+  canvas.width = 64;
+  canvas.height = 64;
   const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, 160, 80);
-  const round = (x, y, w, h, r) => {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  };
-  round(6, 10, 148, 60, 18);
-  ctx.fillStyle = 'rgba(247, 239, 223, 0.94)';
-  ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#3B302A';
-  ctx.stroke();
-  ctx.fillStyle = '#3B302A';
-  ctx.font = 'bold 34px "Trebuchet MS", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  let label;
-  const value = tierDef.value;
-  if (value >= 1024 * 1024) label = `${Math.round(value / (1024 * 1024))}M`;
-  else if (value > 8192) label = `${Math.round(value / 1024)}K`;
-  else label = String(value);
-  ctx.fillText(label, 80, 43);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const material = new THREE.SpriteMaterial({
-    map: texture,
-    transparent: true,
-    depthWrite: false
-  });
-  labelCache.set(tierDef.tier, material);
-  return material;
+  const grad = ctx.createRadialGradient(32, 32, 3, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(0,0,0,0.55)');
+  grad.addColorStop(0.55, 'rgba(0,0,0,0.26)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
 }
 
-function pedestalInfo(tier) {
-  if (tier <= 6) return { type: 'soil', height: 0.05, color: '#8B6B4A', radius: 0.3 };
-  if (tier <= 10) return { type: 'wood', height: 0.085, color: '#A8845C', radius: 0.34 };
-  if (tier <= 14) return { type: 'stone', height: 0.115, color: '#C9B79C', radius: 0.37 };
-  if (tier <= 18) return { type: 'marble', height: 0.15, color: '#E8E3D6', radius: 0.4 };
-  return { type: 'glow', height: 0.18, color: '#DCE6EA', radius: 0.43 };
-}
+const SHADOW_TEXTURE = makeShadowTexture();
+const SHADOW_GEOMETRY = new THREE.CircleGeometry(1, 24);
+const SHADOW_MATERIAL = new THREE.MeshBasicMaterial({
+  map: SHADOW_TEXTURE,
+  transparent: true,
+  opacity: 0.55,
+  depthWrite: false
+});
 
 export class TileView {
   constructor(tier, col, row, options = {}) {
@@ -79,47 +40,27 @@ export class TileView {
     this.animating = false;
     this.disposed = false;
 
-    const info = pedestalInfo(tier);
-    this.pedestalHeight = info.height;
-
-    const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(info.radius, info.radius * 1.08, info.height, 20),
-      pedestalMaterial(info.color)
-    );
-    pedestal.position.y = info.height / 2;
-    pedestal.castShadow = false;
-    pedestal.receiveShadow = true;
-    this.group.add(pedestal);
-
-    if (tier >= 11) {
-      const ringColor = new THREE.Color(this.tierDef.palette.accent);
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(info.radius * 0.94, 0.012, 6, 28),
-        new THREE.MeshBasicMaterial({
-          color: ringColor,
-          transparent: true,
-          opacity: tier >= 15 ? 0.85 : 0.45,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        })
-      );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = info.height + 0.008;
-      this.glowRing = ring;
-      this.group.add(ring);
-    }
-
     this.carWrap = new THREE.Group();
-    this.carWrap.position.y = info.height + 0.005;
-    this.carMesh = getCarMesh(tier, { outline: options.outline !== false });
-    this.carMesh.scale.setScalar(this.tierDef.scale);
+    this.carMesh = hasCar(tier) ? getCarMeshFromGLB(tier) : getCarMesh(tier);
+
+    const bounds = new THREE.Box3().setFromObject(this.carMesh);
+    const size = bounds.getSize(new THREE.Vector3());
+    const targetLength = PITCH * this.tierDef.scale;
+    const fit = targetLength / Math.max(size.x, size.z, 0.001);
+    this.carMesh.scale.setScalar(fit);
+    // 几何底部固定在 0.02，按缩放补偿，保证任何尺寸都贴着棋盘
+    this.carLift = 0.005 - 0.02 * fit;
+    this.carWrap.position.y = this.carLift;
+
+    // 柔和接触阴影：让小车落在草地上而不是浮着
+    const shadow = new THREE.Mesh(SHADOW_GEOMETRY, SHADOW_MATERIAL);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.scale.set(targetLength * 0.46, targetLength * 0.32, 1);
+    shadow.position.y = 0.002;
+    this.group.add(shadow);
+
     this.carWrap.add(this.carMesh);
     this.group.add(this.carWrap);
-
-    const label = new THREE.Sprite(labelMaterial(this.tierDef));
-    label.scale.set(0.38, 0.19, 1);
-    label.position.set(0, 0.1, 0.44);
-    this.group.add(label);
 
     this.setCell(col, row);
     this.canvasY = 0;
@@ -197,13 +138,8 @@ export class TileView {
 
   update(elapsed) {
     if (this.disposed) return;
-    const bob = Math.sin(elapsed * 1.7 + this.phase) * 0.012;
-    this.carWrap.position.y = this.pedestalHeight + 0.005 + bob;
-    this.carWrap.rotation.y = Math.sin(elapsed * 0.8 + this.phase) * 0.035;
-    if (this.glowRing) {
-      this.glowRing.material.opacity = 0.45 + Math.sin(elapsed * 2.2 + this.phase) * 0.2;
-      this.glowRing.rotation.z = elapsed * 0.35;
-    }
+    this.carWrap.position.y = this.carLift + Math.sin(elapsed * 1.7 + this.phase) * 0.002;
+    this.carWrap.rotation.y = Math.sin(elapsed * 0.6 + this.phase) * 0.02;
   }
 
   dispose() {

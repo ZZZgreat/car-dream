@@ -10,6 +10,10 @@ import { BOOSTER_META } from './data/balance.js';
 import { vibrate } from './platform/TapAdapter.js';
 import { showRewardedAd } from './platform/AdsService.js';
 import { CONFIG } from './config.js';
+import { preloadCars } from './render/CarAssets.js';
+import { preloadScenes } from './render/SceneAssets.js';
+
+const SCENE_THEMES = ['grass', 'city', 'lake', 'mountain', 'snow', 'desert'];
 
 export class App {
   constructor(canvas) {
@@ -46,6 +50,7 @@ export class App {
     this.showTitle();
     this.loop();
     this.initCloud();
+    this.preloadAssets();
     this.audio.setMood('title');
     this.updateDebug();
 
@@ -55,6 +60,15 @@ export class App {
     }
 
     document.documentElement.dataset.gameReady = '1';
+  }
+
+  async preloadAssets() {
+    const tiers = [];
+    for (let tier = 1; tier <= 20; tier += 1) tiers.push(tier);
+    await Promise.allSettled([preloadScenes(SCENE_THEMES), preloadCars(tiers)]);
+    if (this.state === 'title') {
+      this.sceneManager.setShowcase(Math.max(7, this.save.progress.maxTier || 1));
+    }
   }
 
   bindInput() {
@@ -185,10 +199,30 @@ export class App {
       this.session.destroy();
       this.session = null;
     }
+    this._levelToken = (this._levelToken || 0) + 1;
+    const token = this._levelToken;
     this.currentLevelId = id;
     this.state = 'game';
     this.lastResult = null;
 
+    const tiers = [];
+    for (let tier = Math.max(1, level.spawnTier); tier <= Math.min(20, level.capTier); tier += 1) tiers.push(tier);
+    const scene = level.scene || (
+      level.id <= 4 ? 'grass'
+        : level.id <= 8 ? 'city'
+          : level.id <= 12 ? 'lake'
+            : level.id <= 16 ? 'mountain'
+              : level.id <= 20 ? 'snow'
+                : 'desert'
+    );
+
+    Promise.allSettled([preloadCars(tiers), preloadScenes([scene])]).then(() => {
+      if (token !== this._levelToken || this.currentLevelId !== id || this.state !== 'game') return;
+      this.buildLevel(level, run);
+    });
+  }
+
+  buildLevel(level, run) {
     this.sceneManager.setMode('game');
     this.sceneManager.fitBoard(level.cols, level.rows);
     this.sceneManager.setMood(level.mood);

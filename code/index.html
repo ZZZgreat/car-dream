@@ -27,8 +27,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div class="hud-level">
-          <span id="hud-level-no">第 1 关</span>
-          <strong id="hud-level-name">车库初见</strong>
+          <div class="hud-level-pill">
+            <span id="hud-level-no">第 1 关</span>
+            <strong id="hud-level-name">草原公路</strong>
+          </div>
         </div>
         <div class="hud-coins"><i class="coin-dot"></i><span id="hud-coins">0</span></div>
       </div>
@@ -37,7 +39,7 @@
         <div class="target-tier" id="target-tier">T6</div>
         <div class="target-main">
           <div class="target-line">
-            <span id="target-name">车壳</span>
+            <span id="target-name">钢炮</span>
             <em id="target-value">64</em>
           </div>
           <div class="bar"><i id="target-bar"></i></div>
@@ -71,7 +73,7 @@
 
       <div class="tutorial hidden" id="tutorial">
         <div class="hand">☝</div>
-        <span>向上滑动，让相同的小车合体</span>
+        <span>向同一方向滑动，让两辆小车合成更大的车</span>
       </div>
 
       <div class="win-banner hidden" id="win-banner">
@@ -84,17 +86,20 @@
     </div>
 
     <section id="screen-title" class="screen screen-title">
-      <div class="title-top">
-        <span class="title-tag">风见町 · 旧车库</span>
-        <button id="btn-daily" class="daily-btn">每日金币 +200</button>
-      </div>
-      <div class="title-body">
+      <div class="title-head">
+        <div class="title-top">
+          <span class="title-tag">风见町 · 旧车库</span>
+          <button id="btn-daily" class="daily-btn">每日金币 +200</button>
+        </div>
         <div class="logo-wrap">
           <div class="logo-sub">CAR DREAM WORKSHOP</div>
           <h1 class="logo">车梦工坊</h1>
           <div class="logo-line"></div>
         </div>
-        <p class="best-car" id="title-best">最高车阶 · 废铁片 T1</p>
+        <p class="best-car" id="title-best">最高车阶 · 豆丁 T1</p>
+      </div>
+      <div class="title-stage"></div>
+      <div class="title-sheet">
         <button id="btn-continue" class="btn btn-primary btn-xl">开始修车</button>
         <div class="menu-grid">
           <button id="btn-levels" class="btn">关卡地图</button>
@@ -103,8 +108,8 @@
           <button id="btn-settings" class="btn">设置</button>
         </div>
         <button id="btn-feedback" class="feedback-entry">意见反馈 · 帮我们改进车库</button>
+        <div class="title-foot">竖屏 3D 合成 · TapTap 小游戏</div>
       </div>
-      <div class="title-foot">竖屏 3D 合成 · TapTap 小游戏</div>
     </section>
 
     <section id="screen-levels" class="screen screen-levels hidden">

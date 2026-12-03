@@ -3,9 +3,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getTier } from '../data/tiers.js';
 
+// 三渲二：4 段色阶，柔和漫反射，不再使用黑色描边
 const gradientData = new Uint8Array([
-  72, 72, 72, 255,
-  140, 140, 140, 255,
+  92, 92, 92, 255,
+  152, 152, 152, 255,
   210, 210, 210, 255,
   255, 255, 255, 255
 ]);
@@ -20,12 +21,14 @@ export const toonMaterial = new THREE.MeshToonMaterial({
   vertexColors: true
 });
 
-export const outlineMaterial = new THREE.MeshBasicMaterial({
-  color: 0x3b302a,
-  side: THREE.BackSide
-});
-
 const geometryCache = new Map();
+
+const TIRE = '#3B3B44';
+const GLASS = '#6E8FA6';
+const GLASS_DARK = '#587386';
+const CHROME = '#DCE6EA';
+const HEADLIGHT = '#FFF2CC';
+const TAILLIGHT = '#E8584A';
 
 function colorize(geometry, color) {
   geometry.deleteAttribute('uv');
@@ -79,298 +82,419 @@ export function mergeParts(list) {
 }
 
 function box(list, w, h, d, color, x, y, z, options = {}) {
-  const radius = options.radius ?? Math.min(0.035, Math.min(w, h, d) * 0.35);
+  const radius = options.radius ?? Math.min(0.03, Math.min(w, h, d) * 0.32);
   const geometry = new RoundedBoxGeometry(w, h, d, options.segments ?? 2, radius);
   return collectPart(list, geometry, color, { ...options, x, y, z });
 }
 
 function addWheel(list, x, z, radius, width, palette, options = {}) {
-  const tire = new THREE.CylinderGeometry(radius, radius, width, 18);
-  collectPart(list, tire, palette.dark, { x, y: radius, z, rz: Math.PI / 2 });
-  const hub = new THREE.CylinderGeometry(radius * 0.48, radius * 0.48, width + 0.012, 12);
+  const tire = new THREE.CylinderGeometry(radius, radius, width, 16);
+  collectPart(list, tire, TIRE, { x, y: radius, z, rz: Math.PI / 2 });
+  const hub = new THREE.CylinderGeometry(radius * 0.46, radius * 0.46, width + 0.012, 12);
   collectPart(list, hub, palette.accent, { x, y: radius, z, rz: Math.PI / 2 });
-  if (options.tread !== false) {
-    for (let i = 0; i < 8; i += 1) {
-      const angle = (i / 8) * Math.PI * 2;
+  if (options.spokes) {
+    for (let i = 0; i < 5; i += 1) {
+      const angle = (i / 5) * Math.PI * 2;
       box(
         list,
-        width * 0.9,
-        radius * 0.18,
-        radius * 0.34,
-        palette.dark,
+        width * 1.02,
+        radius * 0.12,
+        radius * 0.62,
+        palette.accent,
         x,
-        radius + Math.sin(angle) * radius * 0.92,
-        z + Math.cos(angle) * radius * 0.92,
-        { rz: Math.PI / 2, radius: 0.01 }
+        radius + Math.cos(angle) * radius * 0.42,
+        z + Math.sin(angle) * radius * 0.42,
+        { rz: Math.PI / 2, ry: angle, radius: 0.006 }
       );
     }
   }
 }
 
-function buildMaterialTier(tierDef) {
-  const p = tierDef.palette;
-  const parts = [];
-  const style = tierDef.style;
-
-  if (style === 'scrap') {
-    box(parts, 0.82, 0.035, 0.52, p.body, 0, 0.06, 0, { ry: 0.22, radius: 0.015 });
-    box(parts, 0.82, 0.03, 0.18, p.dark, 0, 0.14, 0.23, {
-      rx: -0.55, ry: 0.22, radius: 0.012
-    });
-    for (let i = 0; i < 7; i += 1) {
-      const g = new THREE.CylinderGeometry(0.022, 0.022, 0.025, 8);
-      collectPart(parts, g, p.accent, {
-        x: -0.32 + (i % 3) * 0.24,
-        y: 0.09,
-        z: -0.12 + Math.floor(i / 3) * 0.16
-      });
-    }
-  } else if (style === 'gear') {
-    const gear = new THREE.CylinderGeometry(0.24, 0.24, 0.12, 24);
-    collectPart(parts, gear, p.body, { y: 0.14 });
-    for (let i = 0; i < 12; i += 1) {
-      const angle = (i / 12) * Math.PI * 2;
-      box(parts, 0.09, 0.11, 0.08, p.body, Math.cos(angle) * 0.27, 0.14, Math.sin(angle) * 0.27, {
-        ry: -angle, radius: 0.012
-      });
-    }
-    const hole = new THREE.CylinderGeometry(0.07, 0.07, 0.145, 16);
-    collectPart(parts, hole, p.dark, { y: 0.14 });
-    for (let i = 0; i < 3; i += 1) {
-      const screw = new THREE.CylinderGeometry(0.035, 0.035, 0.16, 10);
-      collectPart(parts, screw, p.accent, {
-        x: 0.34 + i * 0.08,
-        y: 0.08,
-        z: 0.18 - i * 0.14,
-        rz: Math.PI / 2
-      });
-    }
-  } else if (style === 'tire') {
-    const tire = new THREE.TorusGeometry(0.24, 0.085, 12, 24);
-    collectPart(parts, tire, p.body, { y: 0.3 });
-    for (let i = 0; i < 10; i += 1) {
-      const angle = (i / 10) * Math.PI * 2;
-      box(parts, 0.09, 0.11, 0.14, p.dark, Math.cos(angle) * 0.27, 0.3 + Math.sin(angle) * 0.27, 0, {
-        rz: angle, radius: 0.01
-      });
-    }
-    const hub = new THREE.CylinderGeometry(0.1, 0.1, 0.14, 14);
-    collectPart(parts, hub, p.accent, { y: 0.3, rx: Math.PI / 2 });
-    box(parts, 0.5, 0.06, 0.38, p.dark, 0, 0.03, 0.36, { radius: 0.02 });
-  } else if (style === 'chassis') {
-    box(parts, 0.07, 0.06, 0.82, p.body, -0.24, 0.16, 0, { radius: 0.02 });
-    box(parts, 0.07, 0.06, 0.82, p.body, 0.24, 0.16, 0, { radius: 0.02 });
-    for (let i = 0; i < 3; i += 1) {
-      box(parts, 0.52, 0.048, 0.07, p.dark, 0, 0.16, -0.28 + i * 0.28, { radius: 0.015 });
-    }
-    box(parts, 0.34, 0.05, 0.3, p.accent, 0, 0.25, 0.02, { radius: 0.02 });
-    [[-0.28, 0.34], [0.28, 0.34], [-0.28, -0.34], [0.28, -0.34]].forEach(([x, z]) => {
-      addWheel(parts, x, z, 0.11, 0.07, p, { tread: false });
-    });
-  } else if (style === 'engine') {
-    box(parts, 0.42, 0.26, 0.34, p.body, 0, 0.2, 0, { radius: 0.04 });
-    for (let i = 0; i < 4; i += 1) {
-      const cylinder = new THREE.CylinderGeometry(0.055, 0.055, 0.2, 12);
-      collectPart(parts, cylinder, p.dark, { x: -0.15 + i * 0.1, y: 0.41, z: 0.01 });
-      const cap = new THREE.CylinderGeometry(0.065, 0.065, 0.04, 12);
-      collectPart(parts, cap, p.accent, { x: -0.15 + i * 0.1, y: 0.53, z: 0.01 });
-    }
-    const pipe = new THREE.CylinderGeometry(0.045, 0.045, 0.34, 10);
-    collectPart(parts, pipe, p.dark, { x: 0.24, y: 0.28, z: -0.02, rx: Math.PI / 2 });
-    box(parts, 0.18, 0.14, 0.2, p.accent, 0, 0.15, 0.24, { radius: 0.02 });
-    box(parts, 0.5, 0.06, 0.42, p.dark, 0, 0.04, 0, { radius: 0.02 });
-  } else if (style === 'shell') {
-    const shell = new THREE.SphereGeometry(1, 26, 18, 0, Math.PI * 2, 0, Math.PI * 0.62);
-    collectPart(parts, shell, p.body, { y: 0.12, sx: 0.36, sy: 0.32, sz: 0.28 });
-    box(parts, 0.3, 0.02, 0.18, p.dark, 0, 0.37, 0.18, { rx: -0.35, radius: 0.01 });
-    box(parts, 0.62, 0.07, 0.48, p.dark, 0, 0.035, 0, { radius: 0.025 });
-    box(parts, 0.58, 0.05, 0.44, p.accent, 0, 0.075, 0, { radius: 0.02 });
-  }
-
-  return mergeParts(parts);
-}
-
-const CAR_STYLES = {
-  truck: { length: 0.84, width: 0.44, bodyH: 0.18, cabH: 0.22, cabLen: 0.3, cabZ: 0.2, wheelR: 0.12, wheelW: 0.08 },
-  bubble: { length: 0.76, width: 0.46, bodyH: 0.24, cabH: 0.14, cabLen: 0.32, cabZ: 0.02, wheelR: 0.11, wheelW: 0.075 },
-  beetle: { length: 0.8, width: 0.44, bodyH: 0.19, cabH: 0.18, cabLen: 0.32, cabZ: -0.01, wheelR: 0.12, wheelW: 0.08 },
-  wagon: { length: 0.9, width: 0.44, bodyH: 0.17, cabH: 0.18, cabLen: 0.54, cabZ: -0.03, wheelR: 0.115, wheelW: 0.075 },
-  jeep: { length: 0.88, width: 0.46, bodyH: 0.19, cabH: 0.17, cabLen: 0.45, cabZ: -0.02, wheelR: 0.135, wheelW: 0.085 },
-  coupe: { length: 0.9, width: 0.45, bodyH: 0.15, cabH: 0.15, cabLen: 0.35, cabZ: -0.09, wheelR: 0.12, wheelW: 0.08 },
-  gt: { length: 0.94, width: 0.45, bodyH: 0.15, cabH: 0.17, cabLen: 0.4, cabZ: -0.06, wheelR: 0.12, wheelW: 0.08 },
-  convertible: { length: 0.92, width: 0.45, bodyH: 0.16, cabH: 0.0, cabLen: 0.36, cabZ: -0.04, wheelR: 0.12, wheelW: 0.08 },
-  super: { length: 0.94, width: 0.5, bodyH: 0.13, cabH: 0.13, cabLen: 0.3, cabZ: -0.08, wheelR: 0.125, wheelW: 0.09 },
-  limo: { length: 1.0, width: 0.45, bodyH: 0.17, cabH: 0.21, cabLen: 0.62, cabZ: -0.05, wheelR: 0.115, wheelW: 0.075 },
-  hyper: { length: 0.98, width: 0.5, bodyH: 0.12, cabH: 0.12, cabLen: 0.3, cabZ: -0.1, wheelR: 0.125, wheelW: 0.09 },
-  luxgt: { length: 0.98, width: 0.44, bodyH: 0.16, cabH: 0.18, cabLen: 0.46, cabZ: -0.04, wheelR: 0.115, wheelW: 0.075 },
-  concept: { length: 0.94, width: 0.48, bodyH: 0.2, cabH: 0.14, cabLen: 0.42, cabZ: 0, wheelR: 0.11, wheelW: 0.08 },
-  legend: { length: 0.98, width: 0.46, bodyH: 0.18, cabH: 0.2, cabLen: 0.44, cabZ: -0.03, wheelR: 0.12, wheelW: 0.08 }
+// ---------------------------------------------------------------- 车形数据
+// 归一化侧面轮廓：(y, z)，y=-0.5 车头，z 向上。运行时 y 轴翻到 +Z。
+const PROFILES = {
+  tri: [[-0.50, 0.06], [-0.50, 0.19], [-0.42, 0.23], [-0.30, 0.28], [-0.18, 0.39],
+    [-0.06, 0.39], [0.02, 0.28], [0.14, 0.23], [0.50, 0.21], [0.50, 0.06]],
+  van: [[-0.50, 0.06], [-0.50, 0.15], [-0.48, 0.25], [-0.40, 0.31], [-0.24, 0.36],
+    [-0.12, 0.48], [0.28, 0.48], [0.44, 0.43], [0.50, 0.32], [0.50, 0.06]],
+  hatch: [[-0.50, 0.06], [-0.50, 0.17], [-0.46, 0.22], [-0.34, 0.26], [-0.20, 0.29],
+    [-0.08, 0.39], [0.10, 0.40], [0.26, 0.36], [0.40, 0.29], [0.48, 0.22],
+    [0.50, 0.14], [0.50, 0.06]],
+  pickup: [[-0.50, 0.06], [-0.50, 0.20], [-0.46, 0.25], [-0.36, 0.27], [-0.26, 0.32],
+    [-0.16, 0.42], [0.02, 0.42], [0.10, 0.31], [0.22, 0.28], [0.50, 0.26],
+    [0.50, 0.06]],
+  buggy: [[-0.48, 0.06], [-0.48, 0.16], [-0.40, 0.22], [-0.26, 0.24], [-0.12, 0.22],
+    [0.12, 0.22], [0.28, 0.24], [0.40, 0.22], [0.48, 0.18], [0.48, 0.06]],
+  rally: [[-0.50, 0.06], [-0.50, 0.17], [-0.46, 0.22], [-0.34, 0.26], [-0.20, 0.29],
+    [-0.08, 0.39], [0.10, 0.40], [0.26, 0.36], [0.40, 0.29], [0.48, 0.22],
+    [0.50, 0.14], [0.50, 0.06]],
+  truck: [[-0.50, 0.06], [-0.50, 0.18], [-0.44, 0.23], [-0.34, 0.28], [-0.28, 0.40],
+    [-0.12, 0.40], [-0.06, 0.29], [0.06, 0.24], [0.50, 0.22], [0.50, 0.06]],
+  bubble: [[-0.46, 0.06], [-0.46, 0.16], [-0.40, 0.23], [-0.30, 0.27], [-0.20, 0.35],
+    [-0.06, 0.42], [0.12, 0.42], [0.26, 0.35], [0.38, 0.27], [0.46, 0.18],
+    [0.46, 0.06]],
+  beetle: [[-0.48, 0.06], [-0.48, 0.16], [-0.42, 0.21], [-0.32, 0.24], [-0.20, 0.31],
+    [-0.06, 0.38], [0.10, 0.38], [0.24, 0.32], [0.36, 0.25], [0.44, 0.19],
+    [0.48, 0.13], [0.48, 0.06]],
+  wagon: [[-0.50, 0.06], [-0.50, 0.17], [-0.46, 0.22], [-0.32, 0.26], [-0.18, 0.29],
+    [-0.06, 0.39], [0.30, 0.40], [0.44, 0.35], [0.49, 0.26], [0.50, 0.14],
+    [0.50, 0.06]],
+  jeep: [[-0.50, 0.06], [-0.50, 0.22], [-0.46, 0.29], [-0.40, 0.32], [-0.38, 0.44],
+    [-0.10, 0.44], [-0.06, 0.34], [0.22, 0.34], [0.26, 0.45], [0.44, 0.45],
+    [0.48, 0.34], [0.50, 0.20], [0.50, 0.06]],
+  coupe: [[-0.50, 0.06], [-0.50, 0.13], [-0.44, 0.18], [-0.32, 0.21], [-0.18, 0.25],
+    [-0.06, 0.35], [0.14, 0.35], [0.30, 0.30], [0.44, 0.23], [0.50, 0.16],
+    [0.50, 0.06]],
+  gt: [[-0.50, 0.06], [-0.50, 0.13], [-0.44, 0.18], [-0.30, 0.21], [-0.16, 0.25],
+    [-0.04, 0.35], [0.18, 0.35], [0.36, 0.30], [0.48, 0.21], [0.50, 0.14],
+    [0.50, 0.06]],
+  convertible: [[-0.50, 0.06], [-0.50, 0.14], [-0.44, 0.19], [-0.30, 0.22], [-0.16, 0.25],
+    [0.10, 0.25], [0.28, 0.23], [0.44, 0.21], [0.50, 0.16], [0.50, 0.06]],
+  super: [[-0.50, 0.05], [-0.50, 0.11], [-0.40, 0.15], [-0.26, 0.18], [-0.12, 0.23],
+    [0.02, 0.30], [0.18, 0.28], [0.34, 0.22], [0.46, 0.16], [0.50, 0.11],
+    [0.50, 0.05]],
+  limo: [[-0.50, 0.06], [-0.50, 0.16], [-0.47, 0.21], [-0.42, 0.24], [-0.38, 0.31],
+    [-0.26, 0.34], [0.28, 0.34], [0.38, 0.31], [0.44, 0.25], [0.49, 0.18],
+    [0.50, 0.13], [0.50, 0.06]],
+  hyper: [[-0.50, 0.05], [-0.50, 0.10], [-0.42, 0.14], [-0.28, 0.17], [-0.14, 0.22],
+    [-0.02, 0.30], [0.12, 0.28], [0.28, 0.21], [0.44, 0.15], [0.50, 0.10],
+    [0.50, 0.05]],
+  luxgt: [[-0.50, 0.06], [-0.50, 0.13], [-0.44, 0.18], [-0.30, 0.21], [-0.18, 0.25],
+    [-0.06, 0.33], [0.18, 0.33], [0.36, 0.29], [0.46, 0.23], [0.50, 0.16],
+    [0.50, 0.06]],
+  concept: [[-0.50, 0.06], [-0.50, 0.12], [-0.42, 0.16], [-0.28, 0.19], [-0.14, 0.24],
+    [0.02, 0.34], [0.22, 0.33], [0.38, 0.26], [0.48, 0.18], [0.50, 0.12],
+    [0.50, 0.06]],
+  legend: [[-0.50, 0.06], [-0.50, 0.12], [-0.42, 0.16], [-0.28, 0.19], [-0.14, 0.24],
+    [0.02, 0.35], [0.24, 0.34], [0.40, 0.26], [0.48, 0.18], [0.50, 0.12],
+    [0.50, 0.06]]
 };
 
-function buildCarTier(tierDef) {
-  const cfg = CAR_STYLES[tierDef.style] || CAR_STYLES.gt;
-  const p = tierDef.palette;
-  const parts = [];
-  const {
-    length: L, width: W, bodyH: BH, cabH: CH, cabLen: CL, cabZ: CZ,
-    wheelR: WR, wheelW: WW
-  } = cfg;
+const WINDOWS = {
+  tri: { ws: [[-0.30, 0.28], [-0.18, 0.38]], side: [-0.27, -0.10, 0.27, 0.37] },
+  van: { ws: [[-0.42, 0.29], [-0.12, 0.47]], side: [-0.36, 0.40, 0.29, 0.44], rw: [[0.44, 0.42], [0.49, 0.32]] },
+  hatch: { ws: [[-0.35, 0.25], [-0.08, 0.38]], side: [-0.31, 0.25, 0.27, 0.37], rw: [[0.26, 0.35], [0.42, 0.28]] },
+  pickup: { ws: [[-0.36, 0.27], [-0.15, 0.41]], side: [-0.32, 0.06, 0.28, 0.39] },
+  buggy: { ws: [[-0.34, 0.21], [-0.22, 0.32]], side: null },
+  rally: { ws: [[-0.35, 0.25], [-0.08, 0.38]], side: [-0.31, 0.25, 0.27, 0.37], rw: [[0.28, 0.35], [0.42, 0.28]] },
+  truck: { ws: [[-0.35, 0.29], [-0.28, 0.39]], side: [-0.32, -0.12, 0.28, 0.38] },
+  bubble: { ws: [[-0.28, 0.26], [-0.04, 0.40]], side: [-0.24, 0.22, 0.26, 0.39], rw: [[0.24, 0.35], [0.37, 0.28]] },
+  beetle: { ws: [[-0.33, 0.24], [-0.06, 0.37]], side: [-0.28, 0.20, 0.26, 0.35], rw: [[0.24, 0.31], [0.35, 0.25]] },
+  wagon: { ws: [[-0.33, 0.25], [-0.06, 0.38]], side: [-0.30, 0.38, 0.27, 0.37], rw: [[0.42, 0.34], [0.48, 0.26]] },
+  jeep: { ws: [[-0.39, 0.31], [-0.10, 0.43]], side: [-0.34, 0.20, 0.34, 0.42], rw: [[0.28, 0.44], [0.43, 0.34]] },
+  coupe: { ws: [[-0.32, 0.21], [-0.06, 0.34]], side: [-0.28, 0.18, 0.24, 0.33], rw: [[0.15, 0.34], [0.44, 0.23]] },
+  gt: { ws: [[-0.32, 0.21], [-0.04, 0.34]], side: [-0.28, 0.24, 0.24, 0.33], rw: [[0.20, 0.34], [0.46, 0.22]] },
+  convertible: { ws: [[-0.32, 0.22], [-0.20, 0.33]], side: null },
+  super: { ws: [[-0.28, 0.18], [0.00, 0.30]], side: [-0.24, 0.10, 0.19, 0.27] },
+  limo: { ws: [[-0.42, 0.24], [-0.27, 0.34]], side: [-0.36, 0.34, 0.25, 0.33], rw: [[0.38, 0.31], [0.44, 0.25]] },
+  hyper: { ws: [[-0.30, 0.16], [-0.02, 0.29]], side: [-0.24, 0.06, 0.17, 0.26] },
+  luxgt: { ws: [[-0.32, 0.21], [-0.05, 0.33]], side: [-0.28, 0.28, 0.24, 0.31], rw: [[0.22, 0.32], [0.44, 0.23]] },
+  concept: { ws: [[-0.34, 0.23], [-0.02, 0.34]], side: [-0.30, 0.24, 0.25, 0.33], rw: [[0.12, 0.33], [0.42, 0.23]] },
+  legend: { ws: [[-0.33, 0.22], [-0.04, 0.34]], side: [-0.29, 0.28, 0.24, 0.32], rw: [[0.18, 0.34], [0.44, 0.24]] }
+};
 
-  const wheelAxis = W / 2 - 0.005;
-  const wheelZ = L * 0.29;
-  const wheelInset = 0.01;
-  const bodyY = WR + BH / 2 - 0.02;
-  const bodyTop = WR + BH - 0.02;
+const WHEELS = {
+  tri: { r: 0.095, w: 0.075, fy: 0.34, ry: 0.30, tri: true },
+  van: { r: 0.105, w: 0.075, fy: 0.31, ry: 0.30 },
+  hatch: { r: 0.108, w: 0.078, fy: 0.31, ry: 0.30 },
+  pickup: { r: 0.115, w: 0.082, fy: 0.31, ry: 0.30 },
+  buggy: { r: 0.145, w: 0.095, fy: 0.32, ry: 0.32 },
+  rally: { r: 0.115, w: 0.082, fy: 0.31, ry: 0.30 },
+  truck: { r: 0.110, w: 0.078, fy: 0.32, ry: 0.30 },
+  bubble: { r: 0.105, w: 0.078, fy: 0.29, ry: 0.29 },
+  beetle: { r: 0.110, w: 0.080, fy: 0.30, ry: 0.30 },
+  wagon: { r: 0.112, w: 0.078, fy: 0.31, ry: 0.31 },
+  jeep: { r: 0.140, w: 0.090, fy: 0.31, ry: 0.31 },
+  coupe: { r: 0.115, w: 0.082, fy: 0.31, ry: 0.31 },
+  gt: { r: 0.115, w: 0.082, fy: 0.31, ry: 0.31 },
+  convertible: { r: 0.116, w: 0.082, fy: 0.31, ry: 0.31 },
+  super: { r: 0.120, w: 0.090, fy: 0.31, ry: 0.30 },
+  limo: { r: 0.108, w: 0.075, fy: 0.32, ry: 0.32 },
+  hyper: { r: 0.122, w: 0.092, fy: 0.31, ry: 0.30 },
+  luxgt: { r: 0.113, w: 0.080, fy: 0.31, ry: 0.31 },
+  concept: { r: 0.112, w: 0.082, fy: 0.30, ry: 0.30 },
+  legend: { r: 0.115, w: 0.082, fy: 0.30, ry: 0.30 }
+};
 
-  if (tierDef.style === 'truck') {
-    box(parts, W, BH, L * 0.62, p.body, 0, bodyY, L * 0.17, { radius: 0.07 });
-    box(parts, W * 0.9, 0.05, L * 0.46, p.dark, 0, bodyTop + 0.01, -L * 0.25, { radius: 0.02 });
-    box(parts, W * 0.9, 0.12, 0.05, p.body, 0, bodyTop + 0.07, -L * 0.47, { radius: 0.02 });
-    box(parts, 0.05, 0.12, L * 0.46, p.body, -W * 0.45, bodyTop + 0.07, -L * 0.25, { radius: 0.02 });
-    box(parts, 0.05, 0.12, L * 0.46, p.body, W * 0.45, bodyTop + 0.07, -L * 0.25, { radius: 0.02 });
-    [[-0.12, 0.03], [0.1, 0.1], [0.02, -0.12]].forEach(([x, z], i) => {
-      const apple = new THREE.SphereGeometry(0.06, 10, 8);
-      collectPart(parts, apple, i === 1 ? p.accent : '#C8534A', {
-        x, y: bodyTop + 0.11, z: -L * 0.25 + z
-      });
-    });
-  } else {
-    box(parts, W, BH, L, p.body, 0, bodyY, 0, { radius: tierDef.style === 'jeep' ? 0.03 : 0.09 });
-  }
+const WIDTHS = {
+  tri: 0.42, van: 0.47, hatch: 0.44, pickup: 0.46, buggy: 0.48,
+  rally: 0.45, truck: 0.44, bubble: 0.47, beetle: 0.45, wagon: 0.46,
+  jeep: 0.47, coupe: 0.46, gt: 0.46, convertible: 0.46, super: 0.50,
+  limo: 0.46, hyper: 0.51, luxgt: 0.46, concept: 0.49, legend: 0.47
+};
 
-  if (tierDef.style === 'bubble') {
-    const bubble = new THREE.SphereGeometry(1, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.58);
-    collectPart(parts, bubble, p.body, { y: WR + 0.02, sx: W * 0.56, sy: BH * 1.45, sz: L * 0.52 });
-  }
+const ROUND_LIGHTS = new Set(['tri', 'van', 'hatch', 'bubble', 'beetle', 'truck', 'concept', 'legend']);
 
-  if (tierDef.style === 'beetle') {
-    [[-wheelAxis - 0.01, wheelZ], [wheelAxis + 0.01, wheelZ], [-wheelAxis - 0.01, -wheelZ], [wheelAxis + 0.01, -wheelZ]].forEach(([x, z]) => {
-      const fender = new THREE.SphereGeometry(1, 14, 10);
-      collectPart(parts, fender, p.body, { x, y: WR + 0.03, z, sx: 0.1, sy: 0.08, sz: 0.15 });
-    });
-  }
-
-  if (tierDef.style !== 'convertible') {
-    const glassY = bodyTop + CH * 0.36;
-    box(parts, W * 0.76, CH * 0.7, CL, p.glass, 0, glassY, CZ, { radius: 0.045 });
-    box(parts, W * 0.8, 0.05, CL * 0.94, p.body, 0, bodyTop + CH * 0.8, CZ, { radius: 0.025 });
-    box(parts, 0.035, CH * 0.76, 0.06, p.body, -W * 0.38, glassY, CZ, { radius: 0.01 });
-    box(parts, 0.035, CH * 0.76, 0.06, p.body, W * 0.38, glassY, CZ, { radius: 0.01 });
-  }
-
-  if (tierDef.style === 'convertible') {
-    box(parts, W * 0.68, 0.15, 0.035, p.glass, 0, bodyTop + 0.1, 0.09, {
-      rx: -0.18, radius: 0.015
-    });
-    [[-0.14, -0.02], [0.14, -0.02]].forEach(([x, z]) => {
-      box(parts, 0.18, 0.08, 0.16, p.accent, x, bodyTop + 0.05, z, { radius: 0.025 });
-      box(parts, 0.16, 0.13, 0.04, p.dark, x, bodyTop + 0.13, z - 0.06, { radius: 0.015 });
-    });
-    const wheel = new THREE.TorusGeometry(0.05, 0.012, 6, 12);
-    collectPart(parts, wheel, p.dark, { x: -0.14, y: bodyTop + 0.19, z: 0.09, rx: Math.PI / 2 });
-  }
-
-  if (tierDef.style === 'wagon') {
-    box(parts, W * 0.86, 0.035, 0.06, p.accent, 0, bodyTop + CH + 0.05, CZ - CL * 0.3, { radius: 0.012 });
-    box(parts, W * 0.86, 0.035, 0.06, p.accent, 0, bodyTop + CH + 0.05, CZ + CL * 0.3, { radius: 0.012 });
-    box(parts, W * 0.5, 0.16, 0.3, p.accent, 0, bodyTop + CH + 0.13, CZ, { radius: 0.04 });
-    box(parts, W * 0.86, 0.02, 0.05, p.dark, 0, bodyTop + CH + 0.05, CZ - CL * 0.1, { radius: 0.008 });
-  }
-
-  if (tierDef.style === 'jeep') {
-    box(parts, W * 0.72, 0.03, CL * 0.85, p.dark, 0, bodyTop + CH + 0.035, CZ, { radius: 0.01 });
-    box(parts, W * 0.7, 0.025, 0.05, p.accent, 0, bodyTop + CH + 0.065, CZ - CL * 0.3, { radius: 0.008 });
-    const spare = new THREE.TorusGeometry(0.11, 0.045, 8, 16);
-    collectPart(parts, spare, p.dark, { y: WR + 0.02, z: -L / 2 - 0.03 });
-    const spareHub = new THREE.CylinderGeometry(0.045, 0.045, 0.03, 10);
-    collectPart(parts, spareHub, p.accent, { y: WR + 0.02, z: -L / 2 - 0.01, rx: Math.PI / 2 });
-    box(parts, W * 0.68, 0.05, 0.05, p.accent, 0, WR * 0.75, L / 2 + 0.045, { radius: 0.012 });
-    box(parts, 0.04, 0.2, 0.05, p.accent, -W * 0.3, WR * 0.72, L / 2 + 0.05, { radius: 0.01 });
-    box(parts, 0.04, 0.2, 0.05, p.accent, W * 0.3, WR * 0.72, L / 2 + 0.05, { radius: 0.01 });
-  }
-
-  if (tierDef.style === 'coupe') {
-    box(parts, W * 0.92, 0.03, 0.16, p.accent, 0, bodyTop + 0.01, L / 2 - 0.15, { radius: 0.012 });
-    box(parts, W * 0.82, 0.035, 0.14, p.dark, 0, bodyTop + 0.1, -L / 2 + 0.03, { radius: 0.012 });
-  }
-
-  if (tierDef.style === 'gt' || tierDef.style === 'luxgt' || tierDef.style === 'limo') {
-    box(parts, W * 1.01, 0.025, L * 0.74, p.accent, 0, bodyY + 0.02, -L * 0.02, { radius: 0.01 });
-    box(parts, 0.03, 0.06, 0.08, p.dark, -W * 0.38, bodyTop + 0.04, 0.12, { radius: 0.01 });
-    box(parts, 0.03, 0.06, 0.08, p.dark, W * 0.38, bodyTop + 0.04, 0.12, { radius: 0.01 });
-  }
-
-  if (tierDef.style === 'limo') {
-    box(parts, W * 0.8, CH * 0.32, 0.04, p.dark, 0, bodyTop + CH * 0.45, CZ - CL * 0.18, { radius: 0.01 });
-    box(parts, W * 0.8, CH * 0.32, 0.04, p.dark, 0, bodyTop + CH * 0.45, CZ + CL * 0.18, { radius: 0.01 });
-    box(parts, 0.03, 0.12, 0.03, p.accent, -W * 0.45, bodyTop + 0.12, L / 2 - 0.02, { radius: 0.008 });
-    box(parts, 0.03, 0.12, 0.03, p.accent, W * 0.45, bodyTop + 0.12, L / 2 - 0.02, { radius: 0.008 });
-  }
-
-  if (tierDef.style === 'super' || tierDef.style === 'hyper') {
-    box(parts, W * 0.88, 0.035, 0.18, p.accent, 0, bodyTop + 0.16, -L / 2 + 0.08, { radius: 0.012 });
-    box(parts, 0.045, 0.16, 0.05, p.dark, -W * 0.3, bodyTop + 0.07, -L / 2 + 0.08, { radius: 0.01 });
-    box(parts, 0.045, 0.16, 0.05, p.dark, W * 0.3, bodyTop + 0.07, -L / 2 + 0.08, { radius: 0.01 });
-    box(parts, 0.05, 0.1, 0.24, p.dark, -W * 0.48, bodyY + 0.01, -0.08, { radius: 0.015 });
-    box(parts, 0.05, 0.1, 0.24, p.dark, W * 0.48, bodyY + 0.01, -0.08, { radius: 0.015 });
-  }
-
-  if (tierDef.style === 'hyper') {
-    box(parts, 0.04, 0.14, 0.26, p.accent, 0, bodyTop + 0.1, -L / 2 + 0.2, { radius: 0.01 });
-    box(parts, W * 0.7, 0.02, 0.03, p.accent, 0, bodyY + 0.06, L / 2 - 0.08, { rx: -0.6, radius: 0.006 });
-  }
-
-  if (tierDef.style === 'concept') {
-    [[-wheelAxis, wheelZ], [wheelAxis, wheelZ], [-wheelAxis, -wheelZ], [wheelAxis, -wheelZ]].forEach(([x, z]) => {
-      collectPart(parts, new THREE.TorusGeometry(0.1, 0.025, 8, 18), p.accent, { x, y: 0.1, z, rx: Math.PI / 2 });
-    });
-    box(parts, 0.03, 0.05, L * 0.65, p.accent, -W * 0.5, bodyY + 0.02, 0, { radius: 0.008 });
-    box(parts, 0.03, 0.05, L * 0.65, p.accent, W * 0.5, bodyY + 0.02, 0, { radius: 0.008 });
-    box(parts, W * 0.5, 0.02, 0.05, p.accent, 0, bodyTop + 0.02, L / 2 - 0.06, { radius: 0.006 });
-  }
-
-  if (tierDef.style === 'legend') {
-    [[-1, 0.32], [1, -0.32]].forEach(([side, tilt]) => {
-      box(parts, 0.5, 0.025, 0.16, p.accent, side * 0.34, bodyTop + 0.08, -L * 0.12, {
-        rz: tilt, radius: 0.01
-      });
-    });
-    box(parts, W * 0.92, 0.03, 0.06, p.accent, 0, bodyTop + CH + 0.04, -L / 2 + 0.04, { radius: 0.01 });
-  }
-
-  if (tierDef.style !== 'concept') {
-    addWheel(parts, -wheelAxis + wheelInset, wheelZ, WR, WW, p);
-    addWheel(parts, wheelAxis - wheelInset, wheelZ, WR, WW, p);
-    addWheel(parts, -wheelAxis + wheelInset, -wheelZ, WR, WW, p);
-    addWheel(parts, wheelAxis - wheelInset, -wheelZ, WR, WW, p);
-  }
-
-  box(parts, W * 0.98, 0.055, 0.06, p.accent, 0, WR * 0.72, L / 2 - 0.01, { radius: 0.018 });
-  box(parts, W * 0.98, 0.055, 0.06, p.accent, 0, WR * 0.72, -L / 2 + 0.01, { radius: 0.018 });
-  box(parts, W * 0.36, 0.1, 0.04, p.dark, 0, bodyTop - 0.01, L / 2 + 0.005, { radius: 0.012 });
-
-  [-1, 1].forEach((side) => {
-    const light = new THREE.SphereGeometry(0.06, 12, 8);
-    collectPart(parts, light, '#FFF6D8', {
-      x: side * W * 0.3, y: bodyTop - 0.01, z: L / 2 + 0.01, sx: 1.1, sy: 0.9, sz: 0.7
-    });
-    box(parts, 0.1, 0.04, 0.025, '#D9534A', side * W * 0.32, bodyTop - 0.02, -L / 2 - 0.005, {
-      radius: 0.008
-    });
+// ---------------------------------------------------------------- 车身
+function addBody(parts, style, width, color) {
+  const points = PROFILES[style] || PROFILES.hatch;
+  const shape = new THREE.Shape();
+  points.forEach(([y, z], index) => {
+    const x = -y;
+    if (index === 0) shape.moveTo(x, z);
+    else shape.lineTo(x, z);
   });
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: width,
+    bevelEnabled: true,
+    bevelThickness: 0.018,
+    bevelSize: 0.014,
+    bevelSegments: 2,
+    curveSegments: 4,
+    steps: 1
+  });
+  geometry.computeBoundingBox();
+  const b = geometry.boundingBox;
+  geometry.translate(-(b.min.x + b.max.x) / 2, 0, -(b.min.z + b.max.z) / 2);
+  geometry.rotateY(-Math.PI / 2);
+  collectPart(parts, geometry, color, {});
+}
 
-  box(parts, 0.05, 0.04, 0.06, p.accent, -W * 0.4, bodyTop + 0.03, 0.1, { radius: 0.008 });
-  box(parts, 0.05, 0.04, 0.06, p.accent, W * 0.4, bodyTop + 0.03, 0.1, { radius: 0.008 });
+function addGlass(parts, style, width, palette) {
+  const win = WINDOWS[style] || WINDOWS.hatch;
+  const sideX = width / 2 + 0.026;
 
+  if (win.ws) {
+    const [[y1, z1], [y2, z2]] = win.ws;
+    const dy = z2 - z1;
+    const dz = -(y2 - y1);
+    const len = Math.hypot(dy, dz) || 0.01;
+    const angle = Math.atan2(-dy, dz);
+    const nY = -dz / len;
+    const nZ = dy / len;
+    box(parts, width * 0.66, 0.016, len + 0.012, GLASS,
+      0, (z1 + z2) / 2 + nY * 0.022, -(y1 + y2) / 2 + nZ * 0.022,
+      { rx: angle, radius: 0.006 });
+  }
+
+  if (win.rw) {
+    const [[y1, z1], [y2, z2]] = win.rw;
+    const dy = z2 - z1;
+    const dz = -(y2 - y1);
+    const len = Math.hypot(dy, dz) || 0.01;
+    const angle = Math.atan2(-dy, dz);
+    const nY = -dz / len;
+    const nZ = dy / len;
+    box(parts, width * 0.60, 0.014, len + 0.01, GLASS_DARK,
+      0, (z1 + z2) / 2 + nY * 0.022, -(y1 + y2) / 2 + nZ * 0.022,
+      { rx: angle, radius: 0.005 });
+  }
+
+  if (win.side) {
+    const [y0, y1, z0, z1] = win.side;
+    const cy = (y0 + y1) / 2;
+    const cz = (z0 + z1) / 2;
+    const len = Math.abs(y1 - y0);
+    const hh = z1 - z0;
+    for (const sx of [-1, 1]) {
+      box(parts, 0.012, hh, len, GLASS, sx * sideX, cz, -cy, { radius: 0.005 });
+      box(parts, 0.014, hh * 1.02, 0.022, palette.body, sx * (sideX + 0.002), cz, -cy - len * 0.02, { radius: 0.004 });
+    }
+  }
+  return sideX;
+}
+
+function addFace(parts, style, width, palette) {
+  const front = 0.516;
+  const rear = -0.516;
+  const lx = width * 0.33;
+  const round = ROUND_LIGHTS.has(style);
+
+  for (const sx of [-1, 1]) {
+    if (round) {
+      const ring = new THREE.CylinderGeometry(0.044, 0.044, 0.012, 18);
+      collectPart(parts, ring, CHROME, { x: sx * lx, y: 0.235, z: front - 0.004, rx: Math.PI / 2 });
+      const lens = new THREE.CylinderGeometry(0.031, 0.031, 0.014, 18);
+      collectPart(parts, lens, HEADLIGHT, { x: sx * lx, y: 0.235, z: front, rx: Math.PI / 2 });
+    } else {
+      box(parts, 0.082, 0.042, 0.016, HEADLIGHT, sx * lx, 0.235, front, { radius: 0.008 });
+    }
+    box(parts, 0.075, 0.032, 0.014, TAILLIGHT, sx * lx, 0.155, rear, { radius: 0.006 });
+  }
+
+  box(parts, width * 0.34, 0.055, 0.014, palette.dark, 0, 0.175, front + 0.004, { radius: 0.008 });
+  for (const sz of [-1, 1]) {
+    box(parts, width * 1.01, 0.055, 0.045, palette.accent, 0, 0.105, sz * 0.505, { radius: 0.014 });
+  }
+
+  for (const sx of [-1, 1]) {
+    box(parts, 0.045, 0.024, 0.030, palette.body, sx * (width / 2 + 0.030), 0.30, 0.11, { radius: 0.008 });
+    box(parts, 0.022, 0.010, 0.012, palette.dark, sx * (width / 2 + 0.014), 0.295, 0.11, { radius: 0.003 });
+  }
+}
+
+// ---------------------------------------------------------------- 特色件
+function addExtras(parts, style, width, palette, tier) {
+  const body = palette.body;
+  const accent = palette.accent;
+  const dark = palette.dark;
+  const W = width;
+
+  if (style === 'tri') {
+    box(parts, 0.035, 0.10, 0.36, body, -W / 2 + 0.012, 0.30, -0.30, { radius: 0.01 });
+    box(parts, 0.035, 0.10, 0.36, body, W / 2 - 0.012, 0.30, -0.30, { radius: 0.01 });
+    box(parts, W * 0.9, 0.10, 0.035, body, 0, 0.30, -0.47, { radius: 0.01 });
+    box(parts, 0.15, 0.13, 0.15, accent, -0.04, 0.36, -0.27, { radius: 0.018 });
+    box(parts, 0.11, 0.10, 0.12, body, 0.05, 0.34, -0.38, { radius: 0.016 });
+  } else if (style === 'van') {
+    for (const sx of [-1, 1]) {
+      box(parts, 0.022, 0.022, 0.60, dark, sx * W * 0.30, 0.56, -0.10, { radius: 0.006 });
+      box(parts, 0.008, 0.026, 0.70, accent, sx * (W / 2 + 0.024), 0.315, -0.10, { radius: 0.003 });
+    }
+    for (const gy of [-0.10, 0.10, 0.30]) {
+      box(parts, W * 0.62, 0.018, 0.018, dark, 0, 0.56, -gy, { radius: 0.005 });
+    }
+    box(parts, 0.20, 0.05, 0.14, accent, 0, 0.535, -0.22, { radius: 0.014 });
+  } else if (style === 'pickup') {
+    for (const sx of [-1, 1]) {
+      box(parts, 0.030, 0.075, 0.40, body, sx * (W / 2 - 0.02), 0.29, -0.29, { radius: 0.008 });
+    }
+    box(parts, W * 0.9, 0.075, 0.030, body, 0, 0.29, -0.48, { radius: 0.008 });
+    box(parts, 0.20, 0.16, 0.18, accent, -0.03, 0.34, -0.30, { radius: 0.018 });
+  } else if (style === 'buggy') {
+    for (const sx of [-1, 1]) {
+      for (const gy of [-0.26, 0.16]) {
+        box(parts, 0.026, 0.30, 0.026, dark, sx * W * 0.34, 0.38, -gy, { radius: 0.006 });
+      }
+      box(parts, 0.026, 0.026, 0.44, dark, sx * W * 0.34, 0.53, 0.05, { radius: 0.006 });
+      box(parts, 0.14, 0.09, 0.16, accent, sx * 0.09, 0.30, -0.02, { radius: 0.018 });
+    }
+    box(parts, W * 0.66, 0.024, 0.024, dark, 0, 0.50, -0.16, { radius: 0.006 });
+    box(parts, W * 0.8, 0.02, 0.10, CHROME, 0, 0.10, 0.44, { radius: 0.008 });
+  } else if (style === 'rally') {
+    for (const sx of [-1, 1]) {
+      box(parts, 0.022, 0.10, 0.022, dark, sx * W * 0.30, 0.48, -0.42, { radius: 0.005 });
+      box(parts, 0.008, 0.05, 0.34, accent, sx * (W / 2 + 0.024), 0.24, 0.02, { radius: 0.003 });
+    }
+    box(parts, W * 0.9, 0.022, 0.10, body, 0, 0.535, -0.44, { radius: 0.008 });
+    box(parts, 0.22, 0.055, 0.16, body, 0, 0.455, -0.10, { radius: 0.014 });
+    box(parts, 0.10, 0.008, 0.34, accent, 0, 0.286, 0.33, { radius: 0.003 });
+  } else if (style === 'truck') {
+    box(parts, W * 0.94, 0.035, 0.42, body, 0, 0.25, -0.28, { radius: 0.01 });
+    for (const sx of [-1, 1]) {
+      box(parts, 0.022, 0.075, 0.42, body, sx * W * 0.46, 0.30, -0.28, { radius: 0.006 });
+    }
+    box(parts, W * 0.94, 0.075, 0.024, body, 0, 0.30, -0.48, { radius: 0.006 });
+    const apples = [[-0.10, -0.20], [0.02, -0.26], [0.10, -0.36]];
+    apples.forEach(([ax, az], i) => {
+      const apple = new THREE.SphereGeometry(0.055, 10, 8);
+      collectPart(parts, apple, i === 1 ? accent : '#D9534A', { x: ax, y: 0.32, z: az });
+    });
+  } else if (style === 'bubble') {
+    const dome = new THREE.SphereGeometry(1, 20, 14);
+    collectPart(parts, dome, body, { x: 0, y: 0.20, z: 0.02, sx: W * 0.56, sy: 0.30, sz: 0.40 });
+  } else if (style === 'beetle') {
+    for (const sx of [-1, 1]) {
+      for (const gz of [-0.30, 0.30]) {
+        const fender = new THREE.SphereGeometry(1, 14, 10);
+        collectPart(parts, fender, body, {
+          x: sx * (W / 2 - 0.012), y: 0.105, z: gz, sx: 0.055, sy: 0.085, sz: 0.135
+        });
+      }
+    }
+    box(parts, W, 0.03, 0.04, CHROME, 0, 0.12, 0.485, { radius: 0.008 });
+  } else if (style === 'wagon') {
+    for (const sx of [-1, 1]) {
+      box(parts, 0.018, 0.020, 0.66, CHROME, sx * W * 0.34, 0.465, 0.02, { radius: 0.005 });
+    }
+    box(parts, W * 0.56, 0.13, 0.58, accent, 0, 0.535, 0.06, { radius: 0.03 });
+  } else if (style === 'jeep') {
+    for (const sx of [-1, 1]) {
+      box(parts, 0.020, 0.028, 0.66, dark, sx * W * 0.34, 0.515, -0.04, { radius: 0.006 });
+      box(parts, 0.026, 0.10, 0.026, CHROME, sx * W * 0.28, 0.22, 0.52, { radius: 0.005 });
+    }
+    for (const gz of [0.18, -0.06, -0.30]) {
+      box(parts, W * 0.70, 0.022, 0.022, dark, 0, 0.515, gz, { radius: 0.005 });
+    }
+    const spare = new THREE.CylinderGeometry(0.105, 0.105, 0.055, 20);
+    collectPart(parts, spare, TIRE, { x: 0, y: 0.18, z: -0.515, rx: Math.PI / 2 });
+    const spareHub = new THREE.CylinderGeometry(0.052, 0.052, 0.06, 14);
+    collectPart(parts, spareHub, accent, { x: 0, y: 0.18, z: -0.525, rx: Math.PI / 2 });
+    box(parts, W * 0.9, 0.04, 0.04, CHROME, 0, 0.17, 0.52, { radius: 0.008 });
+  } else if (style === 'coupe' || style === 'gt' || style === 'luxgt') {
+    for (const sx of [-1, 1]) {
+      box(parts, 0.008, 0.045, 0.13, dark, sx * (W / 2 + 0.024), 0.22, 0.10, { radius: 0.003 });
+    }
+  } else if (style === 'convertible') {
+    for (const sx of [-1, 1]) {
+      box(parts, 0.16, 0.10, 0.16, accent, sx * 0.10, 0.30, -0.04, { radius: 0.02 });
+      box(parts, 0.018, 0.17, 0.018, CHROME, sx * W * 0.34, 0.32, -0.20, { rx: 0.32, radius: 0.004 });
+    }
+    box(parts, W * 0.82, 0.03, 0.22, body, 0, 0.28, -0.34, { radius: 0.012 });
+  } else if (style === 'super') {
+    for (const sx of [-1, 1]) {
+      box(parts, 0.008, 0.07, 0.18, dark, sx * (W / 2 + 0.024), 0.19, -0.14, { radius: 0.003 });
+    }
+    box(parts, W * 0.96, 0.022, 0.10, dark, 0, 0.075, 0.49, { radius: 0.008 });
+  } else if (style === 'limo') {
+    for (const sx of [-1, 1]) {
+      box(parts, 0.008, 0.018, 0.80, CHROME, sx * (W / 2 + 0.024), 0.265, 0, { radius: 0.003 });
+      box(parts, 0.012, 0.18, 0.012, CHROME, sx * W * 0.32, 0.34, 0.40, { radius: 0.004 });
+      box(parts, 0.006, 0.06, 0.10, accent, sx * W * 0.32, 0.40, 0.35, { radius: 0.002 });
+    }
+    const orn = new THREE.SphereGeometry(0.028, 10, 8);
+    collectPart(parts, orn, HEADLIGHT, { x: 0, y: 0.30, z: 0.46 });
+  } else if (style === 'hyper') {
+    for (const gz of [0.02, -0.08, -0.18]) {
+      box(parts, W * 0.8, 0.045, 0.018, dark, 0, 0.10, gz, { radius: 0.004 });
+    }
+    box(parts, W * 0.44, 0.03, 0.26, GLASS, 0, 0.345, 0.04, { radius: 0.012 });
+  } else if (style === 'concept') {
+    const canopy = new THREE.SphereGeometry(1, 20, 14);
+    collectPart(parts, canopy, GLASS, { x: 0, y: 0.19, z: 0, sx: W * 0.48, sy: 0.24, sz: 0.36 });
+    box(parts, W * 0.82, 0.012, 0.62, '#9CFFF0', 0, 0.055, -0.02, { radius: 0.006 });
+  } else if (style === 'legend') {
+    for (const sx of [-1, 1]) {
+      box(parts, 0.10, 0.022, 0.44, accent, sx * (W / 2 + 0.055), 0.33, 0.08,
+        { ry: sx * 0.14, rz: sx * 0.10, radius: 0.01 });
+      box(parts, 0.04, 0.04, 0.14, body, sx * (W / 2 + 0.105), 0.37, -0.18, { radius: 0.012 });
+      box(parts, 0.024, 0.10, 0.22, body, sx * (W / 2 + 0.020), 0.33, -0.34, { radius: 0.006 });
+    }
+    box(parts, W * 0.9, 0.014, 0.66, '#BFF6FF', 0, 0.055, -0.02, { radius: 0.006 });
+  }
+
+  // 高阶段统一加一点金属饰条，低阶段保持朴素
+  if (tier >= 12) {
+    for (const sx of [-1, 1]) {
+      box(parts, 0.006, 0.016, 0.42, CHROME, sx * (W / 2 + 0.026), 0.20, 0.05, { radius: 0.002 });
+    }
+  }
+}
+
+// ---------------------------------------------------------------- 组装
+function buildCarTier(tierDef) {
+  const style = tierDef.style;
+  const palette = tierDef.palette;
+  const parts = [];
+  const width = (WIDTHS[style] || 0.46);
+  const wheel = WHEELS[style] || WHEELS.hatch;
+
+  addBody(parts, style, width, palette.body);
+  addGlass(parts, style, width, palette);
+  addFace(parts, style, width, palette);
+
+  const wheelX = width / 2 - 0.014;
+  const spokes = tierDef.tier >= 12;
+  if (wheel.tri) {
+    addWheel(parts, 0, wheel.fy, wheel.r, wheel.w, palette);
+    addWheel(parts, -wheelX, -wheel.ry, wheel.r, wheel.w, palette);
+    addWheel(parts, wheelX, -wheel.ry, wheel.r, wheel.w, palette);
+  } else {
+    for (const sx of [-1, 1]) {
+      addWheel(parts, sx * wheelX, wheel.fy, wheel.r, wheel.w, palette, { spokes });
+      addWheel(parts, sx * wheelX, -wheel.ry, wheel.r, wheel.w, palette, { spokes });
+    }
+  }
+
+  addExtras(parts, style, width, palette, tierDef.tier);
   return mergeParts(parts);
 }
 
 export function getCarGeometry(tier) {
   if (geometryCache.has(tier)) return geometryCache.get(tier);
   const tierDef = getTier(tier);
-  const geometry = tierDef.kind === 'material'
-    ? buildMaterialTier(tierDef)
-    : buildCarTier(tierDef);
+  const geometry = buildCarTier(tierDef);
   geometryCache.set(tier, geometry);
   return geometry;
 }
@@ -379,13 +503,6 @@ export function getCarMesh(tier, options = {}) {
   const group = new THREE.Group();
   const geometry = getCarGeometry(tier);
   if (!geometry) return group;
-
-  if (options.outline !== false) {
-    const outline = new THREE.Mesh(geometry, outlineMaterial);
-    outline.scale.setScalar(1.045);
-    outline.renderOrder = 0;
-    group.add(outline);
-  }
 
   const body = new THREE.Mesh(geometry, toonMaterial);
   body.castShadow = true;
