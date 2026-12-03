@@ -20,7 +20,8 @@ export async function showRewardedAd() {
   try {
     const result = await provider();
     if (result === true) return { ok: true };
-    return { ok: !!result?.ok, reason: result?.reason || 'canceled' };
+    if (result?.ok) return { ok: true };
+    return { ok: false, reason: result?.reason || 'canceled' };
   } catch (error) {
     return { ok: false, reason: 'error' };
   }

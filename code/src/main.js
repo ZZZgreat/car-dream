@@ -1,4 +1,5 @@
 import { App } from './App.js';
+import { initRewardedAds } from './platform/AdManager.js';
 
 function showFatal(error) {
   console.error(error);
@@ -22,6 +23,7 @@ try {
   const canvas = document.getElementById('scene');
   const app = new App(canvas);
   window.__CAR_DREAM__ = app;
+  initRewardedAds();
   console.log('CarDream ready');
 } catch (error) {
   showFatal(error);
