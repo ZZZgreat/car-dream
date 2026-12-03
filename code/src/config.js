@@ -4,7 +4,7 @@ export const CONFIG = {
   cloudFileName: 'cardream_save.json',
   leaderboardId: '3hduer2r0b8rlagpfl',
   feedbackUrl: 'https://wj.qq.com/s2/28858633/1q43/',
-  feedbackVersion: 'v1.0',
+  feedbackVersion: 'v1.1',
   rewardAdCoins: 500,
   dailyCoins: 200,
   firstClearCoins: 100,
