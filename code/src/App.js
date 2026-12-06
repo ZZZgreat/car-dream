@@ -7,6 +7,7 @@ import { LeaderboardService } from './platform/LeaderboardService.js';
 import { getLevel, LEVELS } from './data/levels.js';
 import { getTier } from './data/tiers.js';
 import { BOOSTER_META } from './data/balance.js';
+import { checkAchievements } from './data/achievements.js';
 import { vibrate } from './platform/TapAdapter.js';
 import { showRewardedAd } from './platform/AdsService.js';
 import { CONFIG } from './config.js';
@@ -53,6 +54,7 @@ export class App {
     this.preloadAssets();
     this.audio.setMood('title');
     this.updateDebug();
+    this.syncAchievements(true);
 
     const levelParam = Number(this.params.get('level'));
     if (levelParam) {
@@ -249,7 +251,8 @@ export class App {
         onAutosave: (runState) => {
           this.save.run = runState;
           this.persistThrottled();
-        }
+        },
+        onProgress: () => this.syncAchievements(false)
       }
     });
 
@@ -292,18 +295,10 @@ export class App {
       this.save.progress.unlockedLevel = Math.min(LEVELS.length, Math.max(this.save.progress.unlockedLevel || 1, id + 1));
       this.save.progress.maxTier = Math.max(this.save.progress.maxTier || 1, result.maxTier);
       this.save.progress.maxTierValue = Math.max(this.save.progress.maxTierValue || 2, getTier(result.maxTier).value);
-      this.save.wallet.coins += result.coins;
-      if (!previous.stars) {
-        const bonus = Number(CONFIG.firstClearCoins) || 0;
-        if (bonus > 0) {
-          result.coins += bonus;
-          result.firstClearBonus = bonus;
-          this.save.wallet.coins += bonus;
-          this.ui.toast(`首次通关奖励 +${bonus} 金币`);
-        }
-      }
+      if (!result.usedBooster) this.save.stats.noBoosterClears = (this.save.stats.noBoosterClears || 0) + 1;
       this.save.run = null;
       this.persist();
+      this.syncAchievements(false);
       this.leaderboard.submitIfBetter();
       this.saveService.syncCloud(this.save, true).then((ok) => {
         if (ok) this.ui.toast('进度已保存到云端');
@@ -402,21 +397,20 @@ export class App {
     }
   }
 
-  claimDaily() {
-    const d = new Date();
-    const today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-    if (this.save.wallet.lastDailyClaim === today) {
-      this.ui.toast('今天的金币已经领过了');
-      return;
-    }
-    const coins = Number(CONFIG.dailyCoins) || 200;
-    this.save.wallet.coins += coins;
-    this.save.wallet.lastDailyClaim = today;
+  syncAchievements(silent = false) {
+    const unlocked = checkAchievements(this.save);
+    if (!unlocked.length) return;
     this.persist();
-    this.ui.updateHudCoins(this.save.wallet.coins);
-    this.ui.updateDailyButton();
-    this.ui.toast(`每日金币 +${coins}`);
-    this.audio.play('coin');
+    if (silent) return;
+    for (const item of unlocked) {
+      this.ui.toast(`成就解锁 · ${item.name}`);
+      this.audio.play('achieve');
+    }
+  }
+
+  openAchievements() {
+    this.audio.play('tap');
+    this.ui.openAchievements();
   }
 
   async watchRewardAd() {

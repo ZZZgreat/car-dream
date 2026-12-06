@@ -16,8 +16,19 @@ function defaultSave() {
       maxTier: 1,
       maxTierValue: 2
     },
-    wallet: { coins: 0, lastDailyClaim: '' },
+    wallet: { coins: 0 },
     boosters: { undo: 3, hammer: 1, shuffle: 1, hourglass: 1 },
+    stats: {
+      moves: 0,
+      merges: 0,
+      boostersUsed: 0,
+      adsWatched: 0,
+      bestCombo: 1,
+      noBoosterClears: 0
+    },
+    achievements: {
+      unlocked: {}
+    },
     collection: {
       unlockedTiers: [1],
       firstUnlockAt: {}
@@ -53,6 +64,12 @@ function mergeSave(base, incoming) {  if (!incoming || typeof incoming !== 'obje
     },
     wallet: { ...base.wallet, ...(incoming.wallet || {}) },
     boosters: { ...base.boosters, ...(incoming.boosters || {}) },
+    stats: { ...base.stats, ...(incoming.stats || {}) },
+    achievements: {
+      ...base.achievements,
+      ...(incoming.achievements || {}),
+      unlocked: { ...(incoming.achievements?.unlocked || {}) }
+    },
     collection: {
       ...base.collection,
       ...(incoming.collection || {}),

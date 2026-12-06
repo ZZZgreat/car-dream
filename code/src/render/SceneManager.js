@@ -1580,8 +1580,10 @@ export class SceneManager {
       ? 0.97
       : cells <= 16 ? 1.22 : cells <= 20 ? 1.12 : cells <= 25 ? 1.0 : 0.96;
     const dist = Math.max(distW, distD) * closeness;
-    this.gameCamPos.set(0, dist * Math.sin(elev), dist * Math.cos(elev));
-    this.gameLook.set(0, 0.1, 0);
+    // 整体视线抬高：棋盘在屏幕中下移，给顶部 HUD 让出背景画面
+    const viewShift = dist * 0.045;
+    this.gameCamPos.set(0, dist * Math.sin(elev) + viewShift, dist * Math.cos(elev));
+    this.gameLook.set(0, 0.1 + viewShift, 0);
   }
 
   setMode(mode) {

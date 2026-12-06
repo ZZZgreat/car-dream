@@ -1,6 +1,7 @@
 import { LEVELS, getLevel } from '../data/levels.js';
 import { TIERS, getTier } from '../data/tiers.js';
 import { BOOSTER_META, BOOSTER_ORDER } from '../data/balance.js';
+import { ACHIEVEMENTS, achievementProgress, achievementUnlockedCount } from '../data/achievements.js';
 import { formatNumber, formatTime } from '../utils/tween.js';
 import { getThumbnail } from '../render/thumbnails.js';
 import { CONFIG } from '../config.js';
@@ -105,9 +106,9 @@ export class UIRoot {
     on('btn-levels', () => this.app.showLevels());
     on('btn-collection', () => this.app.openCollection());
     on('btn-leaderboard', () => this.app.openLeaderboard());
+    on('btn-achievements', () => this.app.openAchievements());
     on('btn-settings', () => this.app.openSettings());
     on('btn-feedback', () => this.app.openFeedback());
-    on('btn-daily', () => this.app.claimDaily());
     on('btn-levels-back', () => this.app.showTitle());
     on('btn-pause', () => this.app.pauseGame());
     on('btn-win-continue', () => this.app.session?.continueAfterWin());
@@ -156,7 +157,6 @@ export class UIRoot {
       }
     }
     this.closeModal();
-    this.updateDailyButton();
   }
 
   showLevels() {
@@ -212,16 +212,6 @@ export class UIRoot {
   updateHudCoins(coins) {
     if (this.el.coins) this.el.coins.textContent = formatNumber(coins);
     if (this.el.levelsCoins) this.el.levelsCoins.textContent = formatNumber(coins);
-  }
-
-  updateDailyButton() {
-    const btn = document.getElementById('btn-daily');
-    if (!btn) return;
-    const d = new Date();
-    const today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-    const claimed = this.save.wallet.lastDailyClaim === today;
-    btn.disabled = claimed;
-    btn.textContent = claimed ? '今日已领' : `每日金币 +${CONFIG.dailyCoins}`;
   }
 
   updateHUD(state) {
@@ -407,8 +397,6 @@ export class UIRoot {
         <div><span>得分</span><strong>${formatNumber(result.score)}</strong></div>
         <div><span>最高车阶</span><strong>${max.name} T${max.tier}</strong></div>
         <div><span>${result.level.timeLimit ? '用时' : '步数'}</span><strong>${result.level.timeLimit ? formatTime(result.used) : `${result.used} 步`}</strong></div>
-        <div><span>金币</span><strong class="gold">+${result.coins}</strong></div>
-        ${result.firstClearBonus ? `<div><span>含首通奖励</span><strong class="gold">+${result.firstClearBonus}</strong></div>` : ''}
       </div>
       <div class="modal-actions">
         ${result.win && next ? '<button class="btn btn-primary" data-action="next">下一关</button>' : ''}
@@ -437,7 +425,7 @@ export class UIRoot {
     }).join('');
     this.openModal(`
       <h2 class="modal-title">车辆图鉴</h2>
-      <p class="modal-sub">已收集 ${unlocked.size} / ${TIERS.length} · 每解锁 5 辆会有金币奖励</p>
+      <p class="modal-sub">已收集 ${unlocked.size} / ${TIERS.length} · 合成过的新车会自动记录</p>
       <div class="car-grid">${cards}</div>
     `, { className: 'modal-wide' });
 
@@ -458,6 +446,32 @@ export class UIRoot {
         this.app.audio.play('tap');
       });
     });
+  }
+
+  openAchievements() {
+    const unlockedMap = this.save.achievements?.unlocked || {};
+    const unlockedCount = achievementUnlockedCount(this.save);
+    const rows = ACHIEVEMENTS.map((item) => {
+      const isUnlocked = Boolean(unlockedMap[item.id]);
+      const progress = achievementProgress(item, this.save);
+      const pct = Math.round((progress / item.target) * 100);
+      return `
+        <div class="ach-row ${isUnlocked ? 'unlocked' : ''}">
+          <span class="ach-badge">${isUnlocked ? '★' : '?'}</span>
+          <span class="ach-body">
+            <span class="ach-name">${item.name}</span>
+            <span class="ach-desc">${item.desc}</span>
+            <span class="ach-progress"><i style="width:${pct}%"></i></span>
+          </span>
+          <span class="ach-state">${isUnlocked ? '已解锁' : `${progress}/${item.target}`}</span>
+        </div>
+      `;
+    }).join('');
+    this.openModal(`
+      <h2 class="modal-title">成就墙</h2>
+      <p class="modal-sub">已解锁 ${unlockedCount} / ${ACHIEVEMENTS.length} · 记录你在风见町的每一次进步</p>
+      <div class="ach-list">${rows}</div>
+    `, { className: 'modal-wide' });
   }
 
   openLeaderboard(rows) {
@@ -509,7 +523,7 @@ export class UIRoot {
         <button class="btn btn-primary" data-action="close">完成</button>
         <button class="btn ghost" data-action="reset">清除存档</button>
       </div>
-      <p class="modal-note">车梦工坊 v1.0 · TapTap 小游戏</p>
+      <p class="modal-note">车梦工坊 v1.3 · TapTap 小游戏</p>
     `, { dismissible: !fromPause });
 
     this.el.modalRoot.querySelectorAll('[data-setting]').forEach((input) => {

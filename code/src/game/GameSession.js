@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { Board } from './Board.js';
 import { getTier, MAX_TIER } from '../data/tiers.js';
-import { levelCoinReward } from '../data/balance.js';
 import { TileView } from '../render/TileView.js';
 import { clamp, wait, mulberry32, shuffleArray } from '../utils/tween.js';
 import { vibrate, vibrateLong } from '../platform/TapAdapter.js';
@@ -179,6 +178,7 @@ export class GameSession {
 
     this.busy = true;
     this.movesUsed += 1;
+    this.save.stats.moves = (this.save.stats.moves || 0) + 1;
     if (!this.level.timeLimit) this.movesLeft = Math.max(0, this.movesLeft - 1);
     this.audio.play('slide');
 
@@ -229,8 +229,11 @@ export class GameSession {
       }
       this.save.progress.maxTier = Math.max(this.save.progress.maxTier, tile.tier);
       this.save.progress.maxTierValue = Math.max(this.save.progress.maxTierValue, getTier(tile.tier).value);
+      this.save.stats.merges = (this.save.stats.merges || 0) + 1;
       mergeIndex += 1;
     }
+
+    this.save.stats.bestCombo = Math.max(this.save.stats.bestCombo || 1, plan.combo);
 
     for (const block of plan.broken) {
       const key = `${block.col},${block.row}`;
@@ -281,6 +284,7 @@ export class GameSession {
 
     this.updateHud();
     this.saveRun();
+    this.callbacks.onProgress?.();
     await wait(230);
     this.busy = false;
     this.evaluate();
@@ -365,9 +369,6 @@ export class GameSession {
     this.hammerMode = false;
     this.callbacks.onHideWinBanner?.();
     const stars = this.calcStars(win);
-    const coins = win
-      ? levelCoinReward(this.level.id, stars) + Math.min(120, Math.floor(this.score / 300))
-      : 0;
     const used = this.level.timeLimit
       ? Math.round(this.level.timeLimit - (this.timeLeft || 0))
       : this.movesUsed;
@@ -375,10 +376,10 @@ export class GameSession {
       win,
       stars,
       score: Math.round(this.score),
-      coins,
       maxTier: this.board.highestTier(),
       maxCombo: this.maxCombo,
       used,
+      usedBooster: this.usedBooster,
       level: this.level,
       reason: null
     };
@@ -408,6 +409,7 @@ export class GameSession {
   reviveWithHourglass() {
     if ((this.save.boosters.hourglass || 0) <= 0) return false;
     this.save.boosters.hourglass -= 1;
+    this.save.stats.boostersUsed = (this.save.stats.boostersUsed || 0) + 1;
     this.usedBooster = true;
     if (this.level.timeLimit) this.timeLeft = Math.max(20, this.timeLeft || 0) + 20;
     else this.movesLeft += 5;
@@ -432,6 +434,7 @@ export class GameSession {
         return 'empty';
       }
       this.save.boosters.undo -= 1;
+      this.save.stats.boostersUsed = (this.save.stats.boostersUsed || 0) + 1;
       this.usedBooster = true;
       const snap = this.history.pop();
       this.board = Board.fromSerialized(snap.board);
@@ -459,6 +462,7 @@ export class GameSession {
 
     if (type === 'shuffle') {
       this.save.boosters.shuffle -= 1;
+      this.save.stats.boostersUsed = (this.save.stats.boostersUsed || 0) + 1;
       this.usedBooster = true;
       this.shuffleBoard();
       this.audio.play('shuffle');
@@ -470,6 +474,7 @@ export class GameSession {
 
     if (type === 'hourglass') {
       this.save.boosters.hourglass -= 1;
+      this.save.stats.boostersUsed = (this.save.stats.boostersUsed || 0) + 1;
       this.usedBooster = true;
       if (this.level.timeLimit) this.timeLeft = (this.timeLeft || 0) + 20;
       else this.movesLeft += 5;
@@ -514,6 +519,7 @@ export class GameSession {
     if (this.state === 'hammer') {
       if ((this.save.boosters.hammer || 0) <= 0) return;
       this.save.boosters.hammer -= 1;
+      this.save.stats.boostersUsed = (this.save.stats.boostersUsed || 0) + 1;
       this.usedBooster = true;
       const tile = picked.tile;
       const view = this.views.get(tile.id);

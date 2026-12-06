@@ -10,10 +10,6 @@ export const BOOSTER_META = {
 
 export const BOOSTER_ORDER = ['undo', 'hammer', 'shuffle', 'hourglass'];
 
-export function levelCoinReward(levelId, stars) {
-  return 50 + levelId * 10 + stars * 30;
-}
-
 export function progressScore(progress) {
   const clearedMain = Object.keys(progress.clearedLevels || {})
     .map(Number)
